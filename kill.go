@@ -27,10 +27,10 @@ func killIDs(a api, stderr io.Writer, ids []string) error {
 			failed++
 			continue
 		}
-		fmt.Printf("killed %s\n", id)
+		fmt.Fprintln(stderr, eventRow("killed", id))
 	}
 	if failed > 0 {
-		return &exitError{1, fmt.Errorf("%d of %d vms not killed", failed, len(ids))}
+		return &exitError{1, fmt.Errorf("%d of %d VMs not killed", failed, len(ids))}
 	}
 	return nil
 }
@@ -47,7 +47,10 @@ func cmdKill(args []string) error {
 			return err
 		}
 		if len(rows) == 0 {
-			fmt.Println("no vms to kill")
+			// the dim note, on the same stream as the outcome rows —
+			// kill's human surface is one stream (stdout is data, and
+			// this is an answer in words, not data)
+			fmt.Fprintln(os.Stderr, dim.Sprint("no VMs to kill"))
 			return nil
 		}
 		ids := make([]string, 0, len(rows))

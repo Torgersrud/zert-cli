@@ -21,9 +21,10 @@ import (
 // The D decision's reasoning lives with the fold-in tickets (#40–#44).
 
 var (
-	green = color.New(color.FgGreen)
-	cyan  = color.New(color.FgCyan)
-	dim   = color.New(color.Faint)
+	green   = color.New(color.FgGreen)
+	cyan    = color.New(color.FgCyan)
+	dim     = color.New(color.Faint)
+	redBold = color.New(color.FgRed, color.Bold)
 )
 
 // fieldRow renders one field-block row: the key padded to 8, then
@@ -33,4 +34,15 @@ var (
 // (ADR-0001); the shape and the coloring live here.
 func fieldRow(key, value string) string {
 	return fmt.Sprintf("%s %s", dim.Sprint(fmt.Sprintf("%-8s", key)), value)
+}
+
+// couplet renders the refusal shape: the red bold fact, then the way
+// forward dimmed and indented two spaces on the line below — the
+// indent joins the way before the coloring, like fieldRow's padding.
+// A refusal that names no way forward renders the fact line alone.
+func couplet(fact, wayForward string) string {
+	if wayForward == "" {
+		return redBold.Sprint(fact)
+	}
+	return redBold.Sprint(fact) + "\n" + dim.Sprint("  "+wayForward)
 }

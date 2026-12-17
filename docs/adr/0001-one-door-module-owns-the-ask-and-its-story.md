@@ -62,6 +62,23 @@ ask loses to the ask, and no caller can guess differently from another.
 The one wording is told after the ask, from what the ask did: it cannot
 precede the ask and stay true.
 
+The story is fragments now, not sentences (the D fold-in, #40–#44; the
+decision and its evidence are ADR-0006's): the outcome story answers
+**(verb, detail)** — *entering* / your VM, *waking* / your VM …,
+*placing* / a VM … — and the door itself renders it through the style
+module's verb row onto the story writer. The shapes — field block,
+verb column, couplet — are rendering, not wordings: what a row says
+keeps its owner (the constructors below, the outcome stories,
+ADR-0004's row law), while the shape, the padding and the color live
+once in `style.go`. The door still owns the ask and its story; the
+callers still keep only the rendering decision — whether and where,
+never how a row is padded or colored. The ruled table's state-to-color
+mapping (`stateWord`) is a second switch over the state vocabulary
+beside `expiryLabel`'s, but it is rendering too: it colors only words
+`expiryLabel` emits — a word it does not recognize wears green — so
+it cannot smuggle a death word past ADR-0004, and it is pinned
+table-driven at the style module.
+
 ## Considered options
 
 - **Per-path wording (the status quo ante)** — rejected: five surfaces
@@ -111,7 +128,10 @@ precede the ask and stay true.
 - Wordings that name the way back are rules about the product, not about
   the command that hits them: they live in `wording.go` as constructors
   (`errSessionExpired`, `errVMGone`, `errInvalidVMID`,
-  `errUnusualListing`, `errSeveralMachinesNoCopy`), while the outcome
+  `errUnusualListing`, `errSeveralMachinesNoCopy`, and the sixth #41
+  added beside them, `errNotLoggedIn` — the no-credentials truth
+  requireLogin prints and exits on while the tunnel's target
+  resolution returns it as an ordinary refusal), while the outcome
   stories live in `door.go`, one per outcome, told after the ask has
   answered, from what it did. No table, guard or mapper may restate one.
 - `zert status` keeps its unknown-state honesty: a state word this build

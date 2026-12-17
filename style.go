@@ -19,7 +19,8 @@ import (
 //     identical fragment bytes print on a TTY and in a pipe. There is
 //     no second, plain rendering and no mode-dependent wording.
 //
-// The D decision's reasoning lives with the fold-in tickets (#40–#44).
+// The D decision's reasoning lives in ADR-0006 (folded in by #40–#44
+// from the prototype-output-styles verdict, d38d581).
 
 var (
 	green   = color.New(color.FgGreen)

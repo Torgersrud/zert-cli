@@ -149,7 +149,9 @@ func cmdLogin(args []string) error {
 		return loginFail(*useStdin, err)
 	}
 	if *insecure && strings.HasPrefix(normalized, "http://") {
-		fmt.Fprintln(os.Stderr, "zert: WARNING: sending credentials over an unencrypted connection")
+		// the yellow verb row is #44's; the prefix retirement is this
+		// ticket's — the WARNING itself survives until #44 reshapes it
+		fmt.Fprintln(os.Stderr, "WARNING: sending credentials over an unencrypted connection")
 	}
 	var email, password string
 	if *useStdin {

@@ -68,7 +68,8 @@ func main() {
 		fmt.Println(version)
 	default:
 		if !looksLikePath(cmd) {
-			fmt.Fprintf(os.Stderr, "zert: unknown command %q\n\n", cmd)
+			fmt.Fprintln(os.Stderr, couplet(fmt.Sprintf("unknown command %q", cmd), ""))
+			fmt.Fprintln(os.Stderr)
 			usage()
 			os.Exit(2)
 		}
@@ -78,11 +79,11 @@ func main() {
 		var ee *exitError
 		if errors.As(err, &ee) {
 			if ee.err != nil {
-				fmt.Fprintln(os.Stderr, "zert:", ee.err)
+				fmt.Fprintln(os.Stderr, errCouplet(ee.err))
 			}
 			os.Exit(ee.code)
 		}
-		fmt.Fprintln(os.Stderr, "zert:", err)
+		fmt.Fprintln(os.Stderr, errCouplet(err))
 		os.Exit(1)
 	}
 }

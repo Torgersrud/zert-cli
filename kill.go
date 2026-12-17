@@ -15,16 +15,22 @@ func killAll(args []string) bool {
 
 func killIDs(a api, stderr io.Writer, ids []string) error {
 	var failed int
+	// fail renders one id's refusal through the couplet: the fact names
+	// the id and what happened to it, and a mapped refusal's way
+	// forward rides the dim line. The outcome rows stay #44's.
+	fail := func(id string, err error) {
+		fact, way := coupletFragments(err)
+		fmt.Fprintln(stderr, couplet("kill "+id+" failed: "+fact, way))
+		failed++
+	}
 	for _, id := range ids {
 		resp, data, err := a.do("DELETE", vmPath(id), nil)
 		if err != nil {
-			fmt.Fprintf(stderr, "zert: kill %s failed: %v\n", id, err)
-			failed++
+			fail(id, err)
 			continue
 		}
 		if resp.StatusCode != http.StatusOK {
-			fmt.Fprintf(stderr, "zert: kill %s failed: %v\n", id, mapped(resp, data))
-			failed++
+			fail(id, mapped(resp, data))
 			continue
 		}
 		fmt.Printf("killed %s\n", id)

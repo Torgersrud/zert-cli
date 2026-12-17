@@ -32,7 +32,7 @@ func listVMs(a api) ([]vmRow, error) {
 	}
 	for _, r := range rows {
 		if !validSandboxID(r.SandboxID) {
-			return nil, errors.New("malformed server response: invalid vm id")
+			return nil, errors.New("malformed server response: invalid VM id")
 		}
 	}
 	return rows, nil

@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -27,6 +30,29 @@ func TestLSSleepingIsNotExpired(t *testing.T) {
 	}
 	if !strings.Contains(out, "vm1") {
 		t.Fatalf("the technical listing keeps the raw id, got %q", out)
+	}
+}
+
+// TestLSInvalidIDSpeaksTheDoorsSpelling pins the one spelling of the
+// id-guard truth: the listing's malformed-row refusal says "invalid
+// VM id" exactly as the door's ensure guard and wording.go's
+// errInvalidVMID do (GLOSSARY.md: VM everywhere; one wording per
+// truth) — the lowercase "vm" was a second spelling waiting to drift.
+func TestLSInvalidIDSpeaksTheDoorsSpelling(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintln(w, `[{"sandbox_id":"not a valid id","expires_at":9999999999,"live":true}]`)
+	}))
+	defer ts.Close()
+
+	_, err := listVMs(api{host: ts.URL})
+	if err == nil {
+		t.Fatal("a row whose id the guard refuses must refuse the listing")
+	}
+	if !strings.Contains(err.Error(), "invalid VM id") {
+		t.Fatalf("the listing guard must speak the door's spelling, got %q", err)
+	}
+	if strings.Contains(err.Error(), "invalid vm id") {
+		t.Fatalf("the lowercase spelling is the drift this pin exists to kill, got %q", err)
 	}
 }
 

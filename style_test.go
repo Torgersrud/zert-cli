@@ -346,6 +346,36 @@ func TestTablePlainFallbackIsTheSameFragments(t *testing.T) {
 	}
 }
 
+// TestFieldStateColorsByWhatItNames pins the field block's state-word
+// mapping, the sibling of the ruled table's stateWord: a machine
+// running is green, one asleep or being made cyan, no machine and a
+// word this build has never seen dim — the dim is the honesty that
+// admits them (ADR-0004: a state word names the row's answer, never a
+// machine's end). fieldState colors only the words status's state row
+// emits, so the mapping is closed and pinned table-driven here, once,
+// at the module that owns the coloring.
+func TestFieldStateColorsByWhatItNames(t *testing.T) {
+	withNoColor(t, false)
+	for _, tc := range []struct {
+		word string
+		open string // the escape the word's color opens with
+	}{
+		{"running", "\x1b[32m"},
+		{"asleep", "\x1b[36m"},
+		{"creating", "\x1b[36m"},
+		{"none", "\x1b[2m"},
+		{"unknown to this zert", "\x1b[2m"},
+	} {
+		got := fieldState(tc.word)
+		if !strings.HasPrefix(got, tc.open) {
+			t.Fatalf("the state word %q must open with %q, got %q", tc.word, tc.open, got)
+		}
+		if stripped, want := ansiRE.ReplaceAllString(got, ""), tc.word; stripped != want {
+			t.Fatalf("the state word %q carries no other bytes, stripped %q, want %q", tc.word, stripped, want)
+		}
+	}
+}
+
 // TestCoupletWithoutAWayForwardIsTheFactAlone: a refusal that names no
 // way forward renders one line — no empty dim line follows the fact.
 func TestCoupletWithoutAWayForwardIsTheFactAlone(t *testing.T) {

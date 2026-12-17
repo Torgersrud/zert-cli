@@ -40,6 +40,24 @@ func fieldRow(key, value string) string {
 	return fmt.Sprintf("%s %s", dim.Sprint(fmt.Sprintf("%-8s", key)), value)
 }
 
+// fieldState colors the field block's state word by what it names
+// (prototype d38d581): a machine running is green, one asleep or
+// being made cyan, no machine and a word this build has never seen
+// dim — the dim is the honesty that admits them. The field-block
+// sibling of the ruled table's stateWord: it colors only the words
+// status's state row emits, so it cannot smuggle a death word past
+// ADR-0004, and the mapping is pinned table-driven at the module.
+func fieldState(word string) string {
+	c := dim
+	switch word {
+	case "running":
+		c = green
+	case "asleep", "creating":
+		c = cyan
+	}
+	return c.Sprint(word)
+}
+
 // verbRow renders one in-flight row of the verb column: the verb padded
 // to 10, then dimmed (pad-then-color), a space, and the detail as
 // given. The ask is still running, so the verb is dim; which verb a

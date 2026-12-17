@@ -228,7 +228,7 @@ func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 		return nil, errors.New("malformed ensure response")
 	}
 	if !validSandboxID(out.SandboxID) {
-		return nil, errors.New("malformed server response: invalid vm id")
+		return nil, errors.New("malformed server response: invalid VM id")
 	}
 	// every 201 outcome — created, woken or returned live — hands over a
 	// running machine, so anything else is a door that did not keep the

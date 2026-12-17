@@ -385,7 +385,7 @@ func TestEnsureRejectsMaliciousID(t *testing.T) {
 		io.WriteString(w, `{"sandbox_id":"x; touch /tmp/pwned","expires_at":9999999999,"state":"running"}`)
 	}
 	_, _, err := askQuietly(api{host: fs.URL})
-	if err == nil || !strings.Contains(err.Error(), "invalid vm id") {
+	if err == nil || !strings.Contains(err.Error(), "invalid VM id") {
 		t.Fatalf("want invalid-vm-id error, got %v", err)
 	}
 }

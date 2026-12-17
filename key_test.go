@@ -8,13 +8,10 @@ import (
 	"testing"
 )
 
-// The key register contract, as the zert app's wizard calls it (issue #20):
-// argv is exactly `key register`, the public key line arrives on stdin —
-// never argv, where a process listing could read it — and POST /v1/me/key
-// is the one endpoint that sets or rotates the account key. The tests here
-// drive keyRegisterRun/cmdKey, the runner seam the other verbs use too,
-// and observe only what a caller observes: the POST the fake server got,
-// the error vocabulary, and the exit path (a returned error is exit 1).
+// The key register contract, as the zert app's wizard calls it (issue
+// #20) — see ADR-0005. The public key line arrives on stdin — never
+// argv, where a process listing could read it. The tests drive the
+// keyRegisterRun/cmdKey runner seam and observe what a caller observes.
 
 // TestKeyRegisterPostsStdinKey pins the happy path: the key line arrives on
 // stdin with its trailing newline, is posted to /v1/me/key as the clean

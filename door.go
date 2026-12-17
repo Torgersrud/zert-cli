@@ -1,38 +1,9 @@
 package main
 
-// The door module — the one place that owns the ensure ask and its
-// outcome story. Every path that needs the Customer's machine asks it
-// and gets the machine plus which of the three outcomes happened, told
-// in one wording. What every path through this module gets, once:
-//
-//   - the ask: POST /v1/vm, "give me my machine" — the door's idempotent
-//     ensure, with its one safe retry (a 502 only; refusals are answers,
-//     never retried), the 201-running guard and the invalid-id guard;
-//   - the outcome: answered as-is, woken or placed — typed here, derived
-//     by comparing the machine id the ask itself answers against the
-//     listing snapshot the module takes before it, never guessed from a
-//     listing by the caller; an id no row names — or an empty listing —
-//     is a placed outcome, so a snapshot that disagrees with the ask
-//     still hears the story the ask did;
-//   - the story: one wording per outcome, told to the story writer the
-//     caller hands over once the ask has answered, from what the ask
-//     did — the caller decides whether and where to render, and the
-//     stable name renders nothing;
-//   - the quota story: the 409 refusal's listing and hint render through
-//     the caller's refusal writer — never silenced, because a refusal
-//     names the way back — and the refusal comes back as an ordinary
-//     error — the module prints to no global and owns no exit policy;
-//   - the which-row ask: "which row is my machine" — answered with the
-//     machine, none, unanswerable rows, or a typed several-machine
-//     ambiguity, from a listing snapshot the ask takes itself; no path
-//     reads a listing row past that answer, so the anomaly is always
-//     admitted, never guessed at;
-//
-// The module takes an api value and never calls requireLogin: it is not
-// a command, and the login and exit policy are the runner's business —
-// the stable name builds its own api from resolveTunnelTarget. The
-// interface is two asks: askMachine ("give me my machine") and
-// askWhichRow ("which row is my machine").
+// The door module: every path that needs the Customer's machine asks
+// here, through two asks (askMachine, askWhichRow), and the ask's whole
+// story — outcome derivation, wordings, refusals, row predicates —
+// lives once in this file. See ADR-0001.
 
 import (
 	"encoding/json"
@@ -42,11 +13,10 @@ import (
 	"net/http"
 )
 
-// doorOutcome is which of the three things the ensure ask did — the
-// answer the interface reports alongside the machine. The 201 body never
-// carries an outcome word (state is always "running" by then), so the
-// module derives it by comparing the machine id the ask answered against
-// the snapshot it took before the ask: the id is the ask's own truth.
+// doorOutcome is which of the three things the ensure ask did. The 201
+// body never carries an outcome word (state is always "running" by
+// then), so the module derives it from the ask's own id against the
+// pre-ask snapshot — see ADR-0001.
 type doorOutcome int
 
 const (
@@ -74,9 +44,8 @@ func (o doorOutcome) String() string {
 	return "unknown outcome"
 }
 
-// story is the outcome's one wording — the story every path that asks
-// tells the Customer, derived from the outcome the ask reports, never
-// guessed from a listing by the caller.
+// story is the outcome's one wording, told after the ask has answered —
+// see ADR-0001.
 func (o doorOutcome) story() string {
 	switch o {
 	case doorAnswered:
@@ -89,20 +58,11 @@ func (o doorOutcome) story() string {
 	return ""
 }
 
-// askMachine is the door's first ask: "give me my machine" — one ensure
-// ask, answered with the machine plus which of the three outcomes
-// happened. The module takes the listing snapshot itself, before the
-// POST, but the wording never comes from the snapshot alone: the machine
-// id the ask's own 201 carries is compared against the snapshot's rows
-// once the ask has answered, so a snapshot that went stale between the
-// listing and the ask still hears the story the ask did. The derivation
-// and the wording are the door's; the caller never guesses from a
-// listing. story is where the outcome's one wording lands — the caller
-// decides whether and where to render, and the stable name passes
-// io.Discard, because the story may be silenced. refusal is where a
-// refusal's way forward lands: the quota listing and its hint are never
-// silenced — a Customer who hit the quota must see what is theirs and
-// how a slot frees — so every caller hands its real error stream.
+// askMachine is the door's first ask: "give me my machine" — the machine
+// plus which of the three outcomes happened. Silence on the story writer
+// is a caller choice (the stable name passes io.Discard); a refusal's
+// way forward is never silenced — every caller hands its real error
+// stream. See ADR-0001.
 func askMachine(a api, story, refusal io.Writer) (*vmRow, doorOutcome, error) {
 	rows, err := listVMs(a)
 	if err != nil {
@@ -117,15 +77,10 @@ func askMachine(a api, story, refusal io.Writer) (*vmRow, doorOutcome, error) {
 	return vm, outcome, nil
 }
 
-// askOutcome derives which of the three things the ask did from the
-// machine id the ask itself answered, compared against the snapshot's
-// rows: a row the snapshot shows answerable under that id means the
-// machine was already there (answered as-is), a row it shows asleep
-// means it was woken, and an id no row names — or an empty listing —
-// means one was placed. The snapshot can be stale; the id cannot, so the
-// story follows the id.
+// askOutcome derives the outcome from the ask's own id against the
+// snapshot's rows — the snapshot can be stale; the id cannot. See
+// ADR-0001.
 func askOutcome(rows []vmRow, id string) doorOutcome {
-	// the ask's own id, looked up in the snapshot: the rows that carry it
 	mine := rowsMatching(rows, func(r vmRow) bool { return r.SandboxID == id })
 	switch {
 	case len(rowsMatching(mine, rowIsAsleep)) > 0:
@@ -133,27 +88,14 @@ func askOutcome(rows []vmRow, id string) doorOutcome {
 	case len(rowsMatching(mine, rowIsAnswerable)) > 0:
 		return doorAnswered
 	}
-	// no row carries the ask's id — nothing was listed, or the rows that
-	// were are unanswerable ones the ask placed past — so one was placed
 	return doorPlaced
 }
 
 // askWhichRow is the door's second ask: "which row is my machine" —
-// answered from a listing snapshot the ask takes itself, never a
-// caller's. The answer is typed: the machine (a single row whatever
-// state word it carries, or the one answerable row among several),
-// none, several answerable rows — the anomaly the door refuses to
-// resolve, because the one-machine law says the Customer has one
-// machine and a listing that names several machines it could answer is
-// a server-side anomaly to admit, never rows[0] to act on — or
-// unanswerable rows, several rows with nothing answerable: the Customer
-// has no machine the door could answer, let alone several, so this
-// answer reads as none on every path that acts (ADR-0001) while
-// status, which only reads, admits the listing as unusual.
-// The ask renders nothing and costs no ensure ask: the callers that
-// need a machine whatever it takes ask askMachine, and the ones that
-// read this answer — status, the copy arms — decide what it means on
-// their own paths.
+// answered typed: the machine, none, unanswerable rows, or a
+// several-machine anomaly. The ask renders nothing and costs no ensure
+// ask; the callers that read this answer decide what it means on their
+// own paths (ADR-0001).
 func askWhichRow(a api) (doorRowAnswer, *vmRow, error) {
 	rows, err := listVMs(a)
 	if err != nil {
@@ -163,9 +105,7 @@ func askWhichRow(a api) (doorRowAnswer, *vmRow, error) {
 	case len(rows) == 0:
 		return doorRowNone, nil, nil
 	case len(rows) == 1:
-		// one row is the machine even when its state word is one this
-		// build does not know: the door names the machine, the caller
-		// reports the state — never "no machine"
+		// one row is the machine whatever state word it carries — see ADR-0001
 		return doorRowMachine, &rows[0], nil
 	}
 	answerable := rowsMatching(rows, rowIsAnswerable)
@@ -179,15 +119,12 @@ func askWhichRow(a api) (doorRowAnswer, *vmRow, error) {
 	}
 }
 
-// The row predicates, as data: one flag test each, read through the
-// one walk below — a sleep-model change edits a predicate here, never
-// a loop somewhere else.
+// The row predicates, one flag test each — a sleep-model change edits a
+// predicate here, never a loop elsewhere (ADR-0001).
 var (
 	// rowIsLive: the record's Live — the row counts: running or Asleep.
-	// A sleeper is live with no clock, so Live alone never means running.
 	rowIsLive = func(r vmRow) bool { return r.Live }
 
-	// rowIsAsleep: a sleeper.
 	rowIsAsleep = func(r vmRow) bool { return r.Asleep }
 
 	// rowIsRunning: the awake half of Live — a machine running now. The
@@ -204,8 +141,6 @@ var (
 	}
 )
 
-// rowsMatching is the one walk the row predicates are read through: the
-// rows that satisfy keep, in listing order.
 func rowsMatching(rows []vmRow, keep func(vmRow) bool) []vmRow {
 	var out []vmRow
 	for _, r := range rows {
@@ -216,9 +151,7 @@ func rowsMatching(rows []vmRow, keep func(vmRow) bool) []vmRow {
 	return out
 }
 
-// doorRowAnswer is the which-row ask's answer: the machine, none,
-// unanswerable rows, or a typed ambiguity — the answers no path may
-// resolve by reading a listing row past them.
+// doorRowAnswer is the which-row ask's typed answer — see ADR-0001.
 type doorRowAnswer int
 
 const (
@@ -227,14 +160,11 @@ const (
 	// among several.
 	doorRowMachine doorRowAnswer = iota + 1
 
-	// doorRowNone: nothing is listed.
 	doorRowNone
 
-	// doorRowSeveral: several rows that answer — the several-machine
-	// anomaly. Under the one-machine law a listing that names several
-	// machines the door could answer is a server-side anomaly, answered
-	// typed so every path admits it instead of acting on an arbitrary
-	// row.
+	// doorRowSeveral: the several-machine anomaly, answered typed so
+	// every path admits it instead of acting on an arbitrary row
+	// (ADR-0001).
 	doorRowSeveral
 
 	// doorRowUnanswerable: several rows, none of which answers — a
@@ -259,23 +189,15 @@ func (r doorRowAnswer) String() string {
 }
 
 // ensureVM is the wire ask itself — POST /v1/vm, the door's idempotent
-// ensure call ("give me my machine"): a live machine is answered as it
-// is, an Asleep one is woken, and only a Customer with nothing gets one
-// placed. The response says what the machine is, never which of the
-// three happened — the outcome story is askMachine's, derived from the
-// id this ask answered against the snapshot it took. refusal is the
-// writer the quota story renders through — the caller's real error
-// stream, never silenced.
+// ensure. The response says what the machine is, never which of the
+// three happened. See ADR-0001.
 func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 	resp, data, err := a.do("POST", "/v1/vm", map[string]any{})
 	if err != nil {
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusBadGateway {
-		// one automatic retry, and a safe one: the route is idempotent
-		// ensure, so a 502 that actually reached the door answered the
-		// Customer's machine, and asking again returns that machine
-		// instead of placing a second one.
+		// idempotent ensure makes one 502 retry safe — refusals are answers, never retried (ADR-0001; docs/FOLLOWUPS.md)
 		resp, data, err = a.do("POST", "/v1/vm", map[string]any{})
 		if err != nil {
 			return nil, err
@@ -284,18 +206,11 @@ func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 	switch resp.StatusCode {
 	case http.StatusCreated:
 	case http.StatusConflict:
-		// the quota backstop: the whole listing and the way forward
-		// render through the caller's refusal writer, and the refusal
-		// comes back as an ordinary error — the exit code is the main
-		// error path's to decide, never a helper's
 		fmt.Fprintln(refusal, detail(data))
 		fmt.Fprintln(refusal, "your VMs:")
 		if rows, err := listVMs(a); err == nil {
 			printVMs(refusal, rows)
 		}
-		// attach is gone: the way forward is the listing that names the
-		// machines and kill's freed slot — never a command that no
-		// longer exists
 		fmt.Fprintln(refusal, "hint: zert ls lists your vms; "+
 			"zert kill <id> (or zert kill all) frees a slot")
 		return nil, errors.New("quota reached")

@@ -21,8 +21,9 @@ confirm the path/semantics and treat a 2xx as authoritative.
 ## Idempotency key for `POST /v1/vm` — closed
 
 Closed, and not by a key: `POST /v1/vm` became idempotent **ensure** — "give me
-my machine" (backend ticket `Torgersrud/zert-backend#121`; the contract is
-zert-backend's `docs.md`, section "VM ensure request contract"). The same ask
+my machine" (backend ticket `Torgersrud/zert-backend#121`; the contract lives
+in zert-backend's GLOSSARY **Ensure** entry, its ensure tests, and
+`docs/gotchas/host-and-stack.md`). The same ask
 always answers the Customer's one machine — live → that one, Asleep → woken,
 nothing → created — so the CLI's one `502` retry (`ensureVM` in the door
 module, `door.go`) returns

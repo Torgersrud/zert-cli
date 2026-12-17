@@ -60,9 +60,6 @@ func findLocalPubkey() (string, error) {
 
 // vmRun is cmdVM with injectable stdio and ssh binary (for the runner seam).
 func vmRun(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	// the one walk: everything the grammar answers — the args ssh gets,
-	// the swallowed --keep, where the user's command starts — is answered
-	// here, once, before the ask
 	scan := scanSSHArgs(args)
 	if scan.sawKeep {
 		warnKeepDeprecated(stderr)
@@ -77,9 +74,7 @@ func vmRun(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 
-	// the door owns the ask and its outcome story: the machine, which of
-	// the three outcomes happened and the wording all come back from the
-	// one ask
+	// the door owns the ask — ADR-0001
 	vm, _, err := askMachine(a, stderr, stderr)
 	if err != nil {
 		return err

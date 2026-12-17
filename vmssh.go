@@ -1,24 +1,8 @@
 package main
 
 // VM ssh invocation module — the one answer to "how does zert run ssh
-// against a vm". Two named entry points share every private policy:
-//
-//   - enterVM: the interactive Entry (`zert vm` and the post-copy entry of
-//     `zert <path>`), tmux wrap included;
-//   - execInVM: a non-interactive exec with piped stdio (the transfer
-//     module's two copy streams), whose interface cannot express the tmux wrap
-//     or a forced -t — "a piped stream never gets the wrap" is structural.
-//
-// The invariants that hold on every path live once here: the base options
-// (self-exec ProxyCommand, accept-new host keys, the keepalive pair), the
-// user@<id> destination, the token reaching the tunnel child via environment
-// and never argv, the ssh argv grammar — one scanner answers, in a single
-// walk, the args forwarded verbatim, the deprecated --keep swallow, and
-// where a user remote command starts —, the spawn/exit error wording,
-// SIGINT/SIGTERM forwarding to the ssh child, and — per the product's
-// ADR-0002 — that entering a vm never ends its life: no function in this
-// module so much as mentions DELETE; only `zert kill` or the vm's expiry
-// does.
+// against a vm": enterVM (the interactive Entry) and execInVM (the
+// transfer module's piped exec) share every private policy — see ADR-0002.
 
 import (
 	"errors"
@@ -77,14 +61,8 @@ type sshScan struct {
 	remoteCmd bool
 }
 
-// scanSSHArgs is the one scanner of the ssh argv grammar: a single walk
-// answers everything any path asks of the customer's ssh arguments — the
-// args forwarded verbatim (everything after "--" is passthrough), the
-// --keep swallow, and the bare-token position where a user remote command
-// starts. The option table above is the grammar's one copy: a change to it
-// — a new option-with-value letter, long options — lands here and nowhere
-// else, because every consumer reads this scan and nothing walks the args
-// again.
+// scanSSHArgs is the one scanner of the ssh argv grammar, in a single
+// walk — see ADR-0002.
 func scanSSHArgs(args []string) sshScan {
 	var scan sshScan
 	options := true       // "--" ends option territory: past it, everything is ssh's
@@ -105,45 +83,36 @@ func scanSSHArgs(args []string) sshScan {
 		}
 		scan.args = append(scan.args, a)
 		if scan.remoteCmd {
-			continue // the command started earlier; the rest is its words
+			continue
 		}
 		if valuePending {
-			valuePending = false // an option's value never starts a command
+			valuePending = false
 			continue
 		}
 		if strings.HasPrefix(a, "-") && a != "-" {
-			// unknown option letters count as plain flags, so a following
-			// bare token lands on the command side — erring that way
-			// leaves the argv unwrapped, the safe reading of "passed
-			// through"
+			// unknown letters read as plain flags, so the argv stays unwrapped (ADR-0002)
 			if len(a) == 2 && strings.ContainsRune(sshOptsWithArg, rune(a[1])) {
 				valuePending = true
 			}
 			continue
 		}
-		scan.remoteCmd = true // the bare token: a user command starts here
+		scan.remoteCmd = true
 	}
 	return scan
 }
 
-// warnKeepDeprecated prints the one deprecation notice for the --keep flag,
-// which no longer changes anything: no entry path kills a vm on exit. The
-// scanner answers sawKeep; each entry path that scans once prints this at
-// most once.
+// warnKeepDeprecated prints the one --keep deprecation notice (--keep
+// changes nothing: no entry path kills a vm on exit — see ADR-0004);
+// each entry path that scans once prints it at most once.
 func warnKeepDeprecated(stderr io.Writer) {
 	fmt.Fprintln(stderr, "--keep is obsolete — vms no longer die on exit")
 }
 
 // TmuxWrapCmd is the remote command an interactive entry runs in place
-// of a bare login shell: it enters — creating when missing — the one
-// tmux session "zert", so a Detach (detach key, dropped link, dead
-// laptop) only drops the viewer and the next Attach restores the same
-// shell. When the guest has no tmux (a vm from the pre-tmux Template)
-// the guard falls back to a plain login shell, exactly what an
-// unwrapped entry gets. It is exported so the suite that pins the ssh
-// invocation shares this one literal instead of duplicating it
-// byte-for-byte — the wrap is the contract, and a contract is spelled
-// once.
+// of a bare login shell (the detach-restores and no-tmux-fallback
+// rationale — see ADR-0002). It is exported so the suite that pins the
+// ssh invocation shares this one literal — the wrap is the contract,
+// and a contract is spelled once.
 const TmuxWrapCmd = `command -v tmux >/dev/null 2>&1 && exec tmux new -As zert || exec "${SHELL:-sh}" -l`
 
 // selfExe is the path the ProxyCommand execs: zert running itself as the
@@ -174,11 +143,10 @@ type vmLink struct {
 	vm    *vmRow
 }
 
-// vmSSHCommand assembles what every ssh invocation against a vm shares: the
-// base options — the self-exec ProxyCommand dialling this vm through the
-// tunnel, accept-new host keys, the keepalive pair — the child's stdio, and
-// the session token in the child's environment, never its argv. Callers
-// append the destination and any remote command(s) in their path's order.
+// vmSSHCommand assembles what every ssh invocation against a vm shares:
+// the base options, the child's stdio, and the session token in the
+// child's environment, never its argv. Callers append the destination
+// and any remote command(s) in their path's order.
 func vmSSHCommand(link vmLink, stdin io.Reader, stdout, stderr io.Writer) *exec.Cmd {
 	sshCmd := exec.Command(sshPath)
 	sshCmd.Args = append(sshCmd.Args,
@@ -188,7 +156,6 @@ func vmSSHCommand(link vmLink, stdin io.Reader, stdout, stderr io.Writer) *exec.
 		"-o", "ServerAliveCountMax=4",
 	)
 	sshCmd.Stdin, sshCmd.Stdout, sshCmd.Stderr = stdin, stdout, stderr
-	// the tunnel child gets the token via environment, never argv
 	sshCmd.Env = childEnv(os.Environ(), link.creds.Token, link.creds.Host)
 	return sshCmd
 }
@@ -208,12 +175,7 @@ func sshResult(waitErr error) error {
 	return nil
 }
 
-// runWithSignalForwarding is the module's one spawn-and-wait tail, the whole
-// signal-forwarding invariant in one place: it registers SIGINT/SIGTERM with
-// this process (deregistered on the way out), starts the child, waits on it
-// in a goroutine, and when a signal arrives while the child runs it forwards
-// that signal to the child before reaping it. The child's fate then goes
-// through sshResult, so every entry point reads failure the same way.
+// runWithSignalForwarding is the one spawn-and-wait tail — see ADR-0002.
 func runWithSignalForwarding(sshCmd *exec.Cmd) error {
 	sigc := make(chan os.Signal, 2)
 	signal.Notify(sigc, syscall.SIGINT, syscall.SIGTERM)
@@ -236,20 +198,12 @@ func runWithSignalForwarding(sshCmd *exec.Cmd) error {
 	return sshResult(waitErr)
 }
 
-// enterVM opens an interactive ssh session to the vm through the tunnel,
-// forwarding signals, with the guest login living inside the tmux session
-// "zert" so any Detach restores the same shell on the next entry. When the
-// session ends — whatever the reason — the vm keeps running: only
-// `zert kill` ever ends it — a lease left to lapse puts the machine to
-// sleep instead. Only an *interactive*
-// entry wraps: a piped stdin never gets the tmux command or the forced
-// -t, exactly the plain ssh of before the wrap existed. The wrap decision
-// consumes the scanner's answer — scan.remoteCmd is where the one walk
-// judged the user's command to start, so no second walk happens here.
+// enterVM opens an interactive ssh session to the vm through the tunnel.
+// When the session ends — whatever the reason — the vm keeps running:
+// only `zert kill` ever ends it — a lease left to lapse puts the machine
+// to sleep instead — see ADR-0004. The wrap decision consumes
+// scan.remoteCmd, the one walk's answer — no second walk here (ADR-0002).
 func enterVM(link vmLink, scan sshScan, stdin io.Reader, stdout, stderr io.Writer) error {
-	// the wrap is the remote command only for an interactive entry without
-	// a remote command of the user's own — their args then reach ssh
-	// verbatim, unwrapped, exactly as before tmux
 	wrapped := stdinIsInteractive() && !scan.remoteCmd
 	sshCmd := vmSSHCommand(link, stdin, stdout, stderr)
 	if wrapped {
@@ -265,18 +219,10 @@ func enterVM(link vmLink, scan sshScan, stdin io.Reader, stdout, stderr io.Write
 	return runWithSignalForwarding(sshCmd)
 }
 
-// execInVM runs remoteCmd inside the vm as a non-interactive ssh exec with
-// piped stdio — the transfer module's two copy streams, and nothing else.
-// The interface cannot express the tmux wrap or a forced -t, only a fixed
-// command over pipes, so "a piped stream never gets the wrap" is a fact of
-// the signature rather than a rule to remember. The pipes around the call
-// are the transfer module's, and it closes them once this returns either
-// way, so a child that never started is released exactly like a finished
-// one. A non-nil error from here is the authoritative failure and outranks
-// stream fallout (an ssh exit error arrives as an *exitError carrying
-// ssh's exit code). Like the interactive Entry, a signal that reaches zert
-// is forwarded to the ssh child, so a Ctrl-C during a long copy or extract
-// stops that child instead of leaving its fate to chance.
+// execInVM runs remoteCmd inside the vm as a non-interactive ssh exec
+// with piped stdio: a piped stream never gets the wrap — structural,
+// see ADR-0002 — and a non-nil error from here is the authoritative
+// failure, outranking stream fallout (ADR-0003).
 func execInVM(link vmLink, remoteCmd string, stdin io.Reader, stdout, stderr io.Writer) error {
 	sshCmd := vmSSHCommand(link, stdin, stdout, stderr)
 	sshCmd.Args = append(sshCmd.Args, vmUserDest(link.vm.SandboxID), remoteCmd)

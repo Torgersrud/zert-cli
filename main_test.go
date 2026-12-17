@@ -30,10 +30,8 @@ func TestUsageIsTheShortAnswer(t *testing.T) {
 	}
 }
 
-// TestUsageTeachesNoAttachCommand pins the entry story where the Customer
-// reads it: usage documents the surfaces that exist — `zert vm`, `zert
-// <path>`'s blurb, the copy and kill verbs — and never names the removed
-// attach command, because usage is the one surface a lost Customer reads.
+// TestUsageTeachesNoAttachCommand pins that usage never names the
+// removed attach command — the one surface a lost Customer reads.
 func TestUsageTeachesNoAttachCommand(t *testing.T) {
 	out := captureStderr(t, usage)
 	if strings.Contains(out, "attach") {

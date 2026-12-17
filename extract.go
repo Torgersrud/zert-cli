@@ -137,8 +137,6 @@ func extractTarGz(dir string, r io.Reader) (files int, raw int64, err error) {
 			}
 			files++
 		}
-		// symlinks, hardlinks, devices and friends are skipped by design:
-		// they could point outside dir once followed
 	}
 }
 
@@ -146,10 +144,8 @@ func extractTarGz(dir string, r io.Reader) (files int, raw int64, err error) {
 // uploadRun: the vm streams a tar.gz of vmPath over ssh stdout and it is
 // unpacked into dest. Nothing of the transfer goes to the CLI's stdout — the
 // bytes land in the unpacked files — so there is no stdout writer here.
-// The way out asks the door with the same story as every other path: a
-// machine that is not running is woken or placed by the one ensure ask
-// before the copy dials, and the story is the ask's, derived from its own
-// snapshot. It never enters or kills a vm.
+// The way out asks the door like every other path (ADR-0001). It never
+// enters or kills a vm.
 func extractRun(vmPathArg, dest string, stderr io.Writer) error {
 	// parse before any network: a bad name must cost zero requests
 	dir, base, err := splitRemotePath(vmPathArg)
@@ -177,10 +173,7 @@ func extractRun(vmPathArg, dest string, stderr io.Writer) error {
 	remote := vmUserDest(vm.SandboxID)
 	fmt.Fprintf(stderr, "extracting %s:%s → %s …\n", remote, vmPathArg, absDest)
 
-	// what is genuinely extract's: the name validated above, the remote
-	// command it spells, and the unpack codec with its wording — the pipe,
-	// the spawn-failure release and the failure precedence belong to the
-	// transfer module
+	// the pipe, the release and the precedence are the transfer module's (ADR-0003)
 	var files int
 	var raw int64
 	compressed, err := transferFromVM(vmLink{creds: creds, vm: vm}, extractRemoteCmd(dir, base), stderr,

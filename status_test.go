@@ -102,11 +102,9 @@ func TestStatusUnknownStateWordDoesNotCrashOrLie(t *testing.T) {
 	}
 }
 
-// TestStatusSeveralRowsAdmitsUnusual pins that status never pretends a
-// several-row listing is one machine by reading rows[0]: under the
-// one-machine law that listing is a server-side anomaly, so the answer
-// says so and points at the technical listing instead of naming whatever
-// state the first row happens to carry.
+// TestStatusSeveralRowsAdmitsUnusual pins that a several-row listing is
+// admitted as unusual with a pointer at `zert ls`, never read as one
+// row's state — see ADR-0001.
 func TestStatusSeveralRowsAdmitsUnusual(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)
@@ -133,12 +131,9 @@ func TestStatusSeveralRowsAdmitsUnusual(t *testing.T) {
 	}
 }
 
-// TestStatusSeveralUnanswerableRowsAdmitsUnusual pins the half of the
-// corrected which-row policy that does not change: any multi-row
-// listing this command cannot answer — several answerable machines, or
-// several rows with nothing answerable — is still the anomaly to admit,
-// because the one-machine law says the Customer's machine is nameable
-// and this listing names it not.
+// TestStatusSeveralUnanswerableRowsAdmitsUnusual pins that several
+// unanswerable rows are still admitted as unusual, never "no machine" —
+// see ADR-0001.
 func TestStatusSeveralUnanswerableRowsAdmitsUnusual(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)
@@ -159,10 +154,9 @@ func TestStatusSeveralUnanswerableRowsAdmitsUnusual(t *testing.T) {
 	}
 }
 
-// TestStatusOneAnswerableRowAmongUnanswerable pins the anomaly's one
-// honest read: when several rows carry exactly one machine the door can
-// answer — running, asleep, or being made — that row is the machine
-// status reports.
+// TestStatusOneAnswerableRowAmongUnanswerable pins that the one
+// answerable row among unanswerable ones is the machine status reports
+// — see ADR-0001.
 func TestStatusOneAnswerableRowAmongUnanswerable(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)

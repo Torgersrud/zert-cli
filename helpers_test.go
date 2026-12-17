@@ -16,8 +16,8 @@ package main
 // The assertions at the bottom are the rules all these paths share: the same
 // ssh option block and destination, the token in the child's environment and
 // nowhere in argv, and no path ever ending a vm's life (the product's
-// ADR-0002, ~/dev/docs/adr). Each exists exactly once here, so a drift on one
-// path fails the suite.
+// ~/dev/docs/adr ADR-0002, "the connection never ends a vm's life"). Each
+// exists exactly once here, so a drift on one path fails the suite.
 
 import (
 	"context"
@@ -53,8 +53,8 @@ type fakeServer struct {
 	// POST /v1/vm is the door's ensure call, and the fake models its
 	// contract: ensureAsks counts every ask, and placed records only the
 	// asks that placed a machine — a customer who already has one gets it
-	// answered, so a second ask places nothing (backend docs.md, "VM
-	// ensure request contract").
+	// answered, so a second ask places nothing (backend ensure contract —
+	// Torgersrud/zert-backend#121).
 	ensureAsks int
 	placed     []string
 	// the door's relay route, recorded the same way: tunnelPaths is every
@@ -427,11 +427,8 @@ func assertTokenInChildEnvOnly(t *testing.T, logged string) {
 	}
 }
 
-// assertNoVMDeleted pins that no ssh path Ends a vm's life: an Entry —
-// entered or copied through — leaves the vm Detached at most, and only
-// `zert kill` ever ends a vm — a lease that lapses puts the machine to
-// sleep. why names the path, so
-// a failure says which one drifted.
+// assertNoVMDeleted pins that no ssh path Ends a vm's life — see
+// ADR-0004. why names the path, so a failure says which one drifted.
 func assertNoVMDeleted(t *testing.T, fs *fakeServer, why string) {
 	t.Helper()
 	fs.mu.Lock()

@@ -128,8 +128,7 @@ func TestTunnelRelayAndAuthHeader(t *testing.T) {
 }
 
 func TestTunnelRelaysLargeFrame(t *testing.T) {
-	// coder/websocket's default read limit is 32 KiB; a single larger frame
-	// (port-forwarded burst) used to kill the tunnel with a 1009 close.
+	// coder/websocket's default read limit is 32 KiB; this frame is larger.
 	big := bytes.Repeat([]byte("x"), 64*1024)
 	ts := stubTunnelServer(t, func(_ http.ResponseWriter, _ *http.Request, ws *websocket.Conn) {
 		ctx := context.Background()
@@ -156,10 +155,6 @@ func TestTunnelCloseCodes(t *testing.T) {
 		want string
 	}{
 		{4401, "session expired"},
-		// the sleeper's refusal shares the wire with the stranger's: the
-		// server closes a sleeping id and an id that is not the
-		// Customer's with the same bare 4403 and no reason, so the
-		// message must cover both truths and teach the way back
 		{4403, "no such vm (or not yours), or it is asleep — connecting to it (zert vm / ssh zert) wakes it"},
 		{4410, "your vm is gone — `zert vm` places a new one"},
 	} {
@@ -182,8 +177,6 @@ func TestTunnelCloseCodes(t *testing.T) {
 }
 
 func TestTunnelTextFrameToStderr(t *testing.T) {
-	// server notices arrive as text frames; they must never reach stdout,
-	// which is ssh's byte stream (mid-stream text = fatal stream corruption)
 	ts := stubTunnelServer(t, func(_ http.ResponseWriter, _ *http.Request, ws *websocket.Conn) {
 		ctx := context.Background()
 		ws.Write(ctx, websocket.MessageText, []byte("vm unreachable (it may have expired)"))
@@ -399,10 +392,7 @@ func driveTunnel(t *testing.T, args []string, send string) (out, errOut string, 
 
 // TestTunnelMeEnsuresOnceAndDialsThatMachine pins the stable name's whole
 // path: `me` is one ensure ask — never a raw-id dial — and the relay opens
-// against the concrete id that ask answered, so a sleeping machine is awake
-// before any byte moves. The token rides only the authorization header;
-// neither the sentinel nor the token ever reaches the URL, where the id —
-// the one thing the Customer never types — exists and nowhere else.
+// against the concrete id that ask answered (GLOSSARY.md "Stable name").
 func TestTunnelMeEnsuresOnceAndDialsThatMachine(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.live = []string{"zzz9"} // the customer's one machine: asleep, woken by the ask
@@ -431,9 +421,8 @@ func TestTunnelMeEnsuresOnceAndDialsThatMachine(t *testing.T) {
 	if out != "hello-through-the-relay" {
 		t.Fatalf("the relay's byte path must be unchanged, got %q", out)
 	}
-	// silence plus one ask: the stable name renders nothing on success —
-	// the story is the door's to tell and this caller chose not to, so
-	// the ssh stream and the Customer's terminal stay untouched
+	// silence plus one ask: the story is the door's to tell and this
+	// caller chose not to
 	if errOut != "" {
 		t.Fatalf("the stable name renders nothing into the pipe, stderr said: %q", errOut)
 	}
@@ -467,8 +456,6 @@ func TestTunnelMePlacesTheFirstMachine(t *testing.T) {
 	if out != "first-connect" {
 		t.Fatalf("the relay's byte path must be unchanged, got %q", out)
 	}
-	// a placed machine hears the same silence: setup ends before the
-	// Customer notices it began
 	if errOut != "" {
 		t.Fatalf("the stable name renders nothing into the pipe, stderr said: %q", errOut)
 	}
@@ -504,8 +491,7 @@ func TestTunnelMeRefusalPassesThrough(t *testing.T) {
 // stable name's silence covers the outcome story only. A quota refusal
 // carries a way forward — the whole listing and the hint — and it must
 // reach this command's own error stream even here, where success renders
-// nothing: the Customer behind the ssh config learns what is theirs and
-// how a slot frees, never a silent hang.
+// nothing.
 func TestTunnelMeQuotaShowsTheWayForward(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.live = []string{"vmQ"} // the quota is reached: a machine is live

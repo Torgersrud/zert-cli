@@ -73,10 +73,8 @@ func runTransferToVM(t *testing.T, stream, exit string, pack func(io.Writer) err
 	)
 }
 
-// TestTransferFromVMChildExitOutranksCodec pins the failure-precedence rule
-// the module owns: the ssh child's own failure is authoritative — its exit
-// code preserved so zert exits with what ssh exited with — even when the
-// codec also failed, the way a truncated transfer leaves it failing.
+// TestTransferFromVMChildExitOutranksCodec pins the precedence rule: the
+// child's exit code wins even when the codec also failed (ADR-0003).
 func TestTransferFromVMChildExitOutranksCodec(t *testing.T) {
 	sentinel := errors.New("truncated stream")
 	compressed, err := runTransferFromVM(t, streamFile(t, "stream bytes"), "1",
@@ -95,9 +93,8 @@ func TestTransferFromVMChildExitOutranksCodec(t *testing.T) {
 }
 
 // TestTransferFromVMCodecFailureKeepsTheCallersWording pins the other half
-// of the rule: a codec failure under a child that ended clean reaches the
-// customer shaped by the copy path's wording constructor, never the
-// module's — the module moves streams, it does not phrase failures.
+// of the rule: a codec failure under a clean child carries the caller's
+// wording (ADR-0003).
 func TestTransferFromVMCodecFailureKeepsTheCallersWording(t *testing.T) {
 	sentinel := errors.New("bad archive")
 	_, err := runTransferFromVM(t, streamFile(t, "stream"), "",
@@ -111,10 +108,8 @@ func TestTransferFromVMCodecFailureKeepsTheCallersWording(t *testing.T) {
 	}
 }
 
-// TestTransferFromVMClosedPipeIsFallout pins the rule's dismissal: a codec
-// reporting the pipe was closed under it — the fallout of a truncated
-// transfer, not a failure of the copy — never fails a copy whose child
-// ended clean.
+// TestTransferFromVMClosedPipeIsFallout pins the rule's dismissal: a closed
+// pipe under a clean child never fails the copy (ADR-0003).
 func TestTransferFromVMClosedPipeIsFallout(t *testing.T) {
 	_, err := runTransferFromVM(t, streamFile(t, "stream"), "",
 		func(r io.Reader) error {
@@ -127,11 +122,9 @@ func TestTransferFromVMClosedPipeIsFallout(t *testing.T) {
 	}
 }
 
-// TestTransferFromVMDrainsTheTailTheCodecLeaves pins the pipe's tail
-// drain: a codec may stop reading before the stream ends — tar stops at
-// its end-of-archive marker — and the child's stream copy must still
-// finish instead of stalling on a pipe nobody reads, with the drained
-// bytes still counted in the answer.
+// TestTransferFromVMDrainsTheTailTheCodecLeaves pins the pipe's tail drain:
+// the child's copy still finishes, and the drained bytes still count
+// (ADR-0003).
 func TestTransferFromVMDrainsTheTailTheCodecLeaves(t *testing.T) {
 	body := strings.Repeat("z", 256*1024)
 	compressed, err := runTransferFromVM(t, streamFile(t, body), "",
@@ -148,10 +141,8 @@ func TestTransferFromVMDrainsTheTailTheCodecLeaves(t *testing.T) {
 	}
 }
 
-// TestTransferFromVMSpawnFailureReleasesTheCodec pins the module's
-// spawn-failure handling: a child that never started is gone the same way
-// a finished one is — the closed pipe hands the codec its end instead of a
-// hang — and the spawn failure is the answer.
+// TestTransferFromVMSpawnFailureReleasesTheCodec pins the spawn-failure
+// release: no hang, and the spawn failure is the answer (ADR-0003).
 func TestTransferFromVMSpawnFailureReleasesTheCodec(t *testing.T) {
 	sshPath = filepath.Join(t.TempDir(), "no-such-ssh")
 	t.Cleanup(func() { sshPath = "ssh" })
@@ -168,11 +159,9 @@ func TestTransferFromVMSpawnFailureReleasesTheCodec(t *testing.T) {
 	}
 }
 
-// TestTransferToVMStreamsTheWholeCodecIntoTheChild pins the to-VM stream's
-// happy path at its owner's interface: the codec's whole output crosses
-// the module's pipe into the child — the EOF that ends the child's read
-// comes from the module, not the codec, so nothing is truncated and
-// nothing hangs — and the answer counts every byte that entered the pipe.
+// TestTransferToVMStreamsTheWholeCodecIntoTheChild pins the to-VM happy
+// path: the codec's whole output crosses untruncated, and every byte
+// counts (ADR-0003).
 func TestTransferToVMStreamsTheWholeCodecIntoTheChild(t *testing.T) {
 	body := strings.Repeat("u", 128*1024)
 	stdinPath := filepath.Join(t.TempDir(), "stream.bin")
@@ -196,11 +185,9 @@ func TestTransferToVMStreamsTheWholeCodecIntoTheChild(t *testing.T) {
 	}
 }
 
-// TestTransferToVMChildExitOutranksCodec pins the failure-precedence rule
-// on the upload side of the seam: the ssh child's own failure is
-// authoritative — its exit code preserved so zert exits with what ssh
-// exited with — even when the codec also failed, the way a truncated
-// transfer leaves it failing.
+// TestTransferToVMChildExitOutranksCodec pins the precedence rule on the
+// upload side of the seam: the child's exit code wins even when the codec
+// also failed (ADR-0003).
 func TestTransferToVMChildExitOutranksCodec(t *testing.T) {
 	sentinel := errors.New("source vanished mid-pack")
 	_, err := runTransferToVM(t, streamSwallowStdin, "1",
@@ -216,10 +203,8 @@ func TestTransferToVMChildExitOutranksCodec(t *testing.T) {
 }
 
 // TestTransferToVMCodecFailureSurfacesThroughTheChildsReport pins how a
-// codec failure reaches the customer on the upload side: the raw error is
-// the payload that ends the pipe, so the child's own stdin copy fails with
-// it and the customer sees it through the one "run ssh:" report — the
-// codec's own words kept, the module's wording constructor uninvoked.
+// codec failure reaches the customer on the upload side: through the
+// child's "run ssh:" report, the codec's own words kept (ADR-0003).
 func TestTransferToVMCodecFailureSurfacesThroughTheChildsReport(t *testing.T) {
 	sentinel := errors.New("source vanished mid-pack")
 	_, err := runTransferToVM(t, streamSwallowStdin, "",
@@ -234,11 +219,8 @@ func TestTransferToVMCodecFailureSurfacesThroughTheChildsReport(t *testing.T) {
 }
 
 // TestTransferToVMClosedPipeIsFallout pins the rule's dismissal on the
-// upload side: a child that closes its stdin early and ends clean leaves
-// the codec's blocked writes failing on a closed pipe — the fallout of a
-// truncated transfer, not a failure of the copy. The module's release of
-// the pipe's read end is what turns a would-be hang into that dismissed
-// fallout.
+// upload side: the codec's blocked writes on a closed pipe are fallout
+// under a clean child, never failure (ADR-0003).
 func TestTransferToVMClosedPipeIsFallout(t *testing.T) {
 	_, err := runTransferToVM(t, streamExitRightAway, "",
 		func(w io.Writer) error {
@@ -253,11 +235,9 @@ func TestTransferToVMClosedPipeIsFallout(t *testing.T) {
 	}
 }
 
-// TestTransferToVMSpawnFailureReleasesTheCodec pins the module's
-// spawn-failure handling on the upload side: a child that never started is
-// gone the same way a finished one is — the closed read end hands the
-// codec's blocked write its failure instead of a hang — and the spawn
-// failure is the answer.
+// TestTransferToVMSpawnFailureReleasesTheCodec pins the spawn-failure
+// release on the upload side: a blocked write fails instead of hanging,
+// and the spawn failure is the answer (ADR-0003).
 func TestTransferToVMSpawnFailureReleasesTheCodec(t *testing.T) {
 	sshPath = filepath.Join(t.TempDir(), "no-such-ssh")
 	t.Cleanup(func() { sshPath = "ssh" })

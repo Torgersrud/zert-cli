@@ -170,20 +170,13 @@ func humanBytes(n int64) string {
 }
 
 // uploadRun is cmdUpload with injectable stdio (for tests). The source is
-// streamed as a tar.gz through a single ssh exec (`tar -xzf - -C ~`), which
-// avoids scp's per-file round trips and compresses the whole tree as one
-// stream (compression happens client-side, before the encrypted tunnel).
+// streamed as one tar.gz through a single ssh exec — the why is ADR-0003's.
 // sshArgs are the customer's ssh arguments after the path, unparsed: the
-// one scan that answers them — the args forwarded verbatim, the swallowed
-// --keep with its notice on stderr, where a user command starts — happens
-// here, inside the runner, and its answers apply to the interactive Entry
-// after the copy — always when this call created the vm, and also for a
-// pre-existing live vm when the scan forwards args.
+// one scan happens here, inside the runner, and its answers apply to the
+// interactive Entry after the copy — always when this call created the vm,
+// and also for a pre-existing live vm when the scan forwards args
+// (ADR-0002).
 func uploadRun(arg string, sshArgs []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	// the one walk: everything the grammar answers — the args ssh gets,
-	// the swallowed --keep, where the user's command starts — is answered
-	// here, once, before the copy decides anything, so even a refused
-	// upload has warned for a swallowed --keep
 	scan := scanSSHArgs(sshArgs)
 	if scan.sawKeep {
 		warnKeepDeprecated(stderr)
@@ -230,10 +223,7 @@ func uploadRun(arg string, sshArgs []string, stdin io.Reader, stdout, stderr io.
 	}
 	fmt.Fprintf(stderr, "uploading %s (%s) → %s:~/%s\n", abs, kind, dest, base)
 
-	// what is genuinely upload's: the source and base validated above, the
-	// remote command every upload spells, and the pack codec with its
-	// wording — the pipe, the counting, the spawn-failure release and the
-	// failure precedence belong to the transfer module
+	// the pipe, the release and the precedence are the transfer module's (ADR-0003)
 	var raw int64
 	packed, err := transferToVM(vmLink{creds: creds, vm: vm}, uploadRemoteCmd, stdout, stderr,
 		func(w io.Writer) error {
@@ -249,9 +239,7 @@ func uploadRun(arg string, sshArgs []string, stdin io.Reader, stdout, stderr io.
 	}
 	fmt.Fprintf(stderr, "uploaded %s (%s → %s compressed)\n", abs, humanBytes(raw), humanBytes(packed))
 
-	// leaving the entered vm never ends it: only `zert kill` does — a
-	// lapsed lease puts the machine to sleep — and --keep no longer
-	// decides anything either.
+	// leaving the entered vm never ends it: only `zert kill` ends a machine (ADR-0004)
 	if created || len(scan.args) > 0 {
 		fmt.Fprintf(stderr, "entering vm %s …\n", vm.SandboxID)
 		return enterVM(vmLink{creds: creds, vm: vm}, scan, stdin, stdout, stderr)

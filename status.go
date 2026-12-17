@@ -4,13 +4,9 @@ import (
 	"fmt"
 )
 
-// cmdStatus answers the Customer's one question — is my machine on? — in
-// plain words. Which row is the machine is the door's question, not this
-// command's: it renders the answer the door gave — the machine's row,
-// none, or the several-row anomaly admitted as unusual — and the state
-// is read from the row's own flags (its live / asleep / creating words),
-// never guessed from the clock. The machine's raw id never appears here:
-// ids live in `zert ls` and nowhere else on the customer-facing surface.
+// cmdStatus renders the which-row ask's answer in plain words —
+// rendering is the only decision it owns (ADR-0001). The machine's raw
+// id never appears here; ids live in `zert ls` (see README).
 func cmdStatus([]string) error {
 	_, a := requireLogin()
 	which, row, err := askWhichRow(a)
@@ -22,15 +18,10 @@ func cmdStatus([]string) error {
 		fmt.Println("no machine yet — run `zert vm` to make one")
 		return nil
 	case doorRowSeveral, doorRowUnanswerable:
-		// the Customer has one machine, so the door naming no row is a
-		// server-side anomaly this command must not paper over —
-		// whether several machines answer or no row does, the admission
-		// points at the technical listing instead of naming whatever
-		// state an arbitrary row happens to carry
 		fmt.Println(errUnusualListing.Error())
 		return nil
 	}
-	r := *row // the Customer's one machine, whatever state word its row carries
+	r := *row
 	switch {
 	case r.Creating:
 		fmt.Println("your machine is being created — give it a moment, then ask again")
@@ -42,8 +33,7 @@ func cmdStatus([]string) error {
 	case r.Live:
 		fmt.Printf("your machine is running — %s left before it goes to sleep\n", durationLeft(r))
 	default:
-		// a state word this build has never seen: no crash, no guess —
-		// the machine exists, and `zert ls` shows the server's raw answer
+		// a state word this build has never seen: admitted, pointed at `zert ls` (ADR-0001)
 		fmt.Println("your machine is in a state this version of zert does not know — `zert ls` shows what the server says")
 	}
 	return nil

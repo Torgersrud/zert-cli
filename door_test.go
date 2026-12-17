@@ -70,10 +70,6 @@ func TestDoorAskOutcomes(t *testing.T) {
 			notSay: "found your vm",
 		},
 		{
-			// TestVMExpiredRowIsToldPlacing, moved from the vm
-			// suite: an unanswerable row names no machine to answer —
-			// the ask places one instead of answering it, so the story
-			// says placing, never found, never waking.
 			name:    "an unanswerable row is not a machine: one is placed",
 			expired: []string{"vmdead"},
 			want:    doorPlaced,
@@ -128,13 +124,8 @@ func TestDoorAskOutcomes(t *testing.T) {
 	}
 }
 
-// TestDoorStoryToleratesTheStaleSnapshot pins story 26's mechanism: the
-// outcome wording is read from what the ask itself did — the machine id
-// the wire hands back is the ask's own truth — never from the snapshot
-// alone, so a snapshot that disagrees with the ask must lose. The fake's
-// create stub plays the stale door: the snapshot names a machine, but the
-// ask answers one no listed row names — a flaky connection between the
-// listing and the ask — and the Customer must hear the story the ask did.
+// TestDoorStoryToleratesTheStaleSnapshot pins story 26's mechanism: a
+// snapshot that disagrees with the ask loses — see ADR-0001.
 func TestDoorStoryToleratesTheStaleSnapshot(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -196,10 +187,8 @@ func TestDoorStoryToleratesTheStaleSnapshot(t *testing.T) {
 	}
 }
 
-// TestDoorAsksFromItsOwnSnapshot pins that the snapshot is the door's
-// own: the module takes the listing snapshot itself, before the ask —
-// a caller that never lists anything still gets the true story, and a
-// caller that holds an older listing is not consulted.
+// TestDoorAsksFromItsOwnSnapshot pins that the door takes its own
+// listing snapshot before the ask — see ADR-0001.
 func TestDoorAsksFromItsOwnSnapshot(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.asleep = []string{"vms"}
@@ -252,9 +241,8 @@ func TestEnsureTwiceAnswersSameMachine(t *testing.T) {
 	}
 }
 
-// The retry shape, moved from the vm suite and pinned here once: exactly
-// one retry, and only on a 502 — a refusal is an answer, never retried,
-// and it places nothing.
+// The retry shape, pinned here once: exactly one retry, and only on a
+// 502 — see ADR-0001.
 
 func TestEnsure502RetriesOnce(t *testing.T) {
 	fs := newFakeServer(t)
@@ -402,18 +390,8 @@ func TestEnsureRejectsMaliciousID(t *testing.T) {
 	}
 }
 
-// TestDoorWhichRowAnswers pins the second ask once: "which row is my
-// machine" — answered with the machine, none, or a typed several-row
-// ambiguity, never an implicit rows-first pick. The answer comes from a
-// listing snapshot the ask takes itself, and it asks the door for
-// nothing: reading is all this ask does. A single row is the machine
-// whatever state word it carries — the unknown-state honesty is the
-// caller's, reporting the row the door named, never "no machine" — and
-// among several rows only the one answerable row (running, asleep, or
-// being made) can be the machine. Several answerable rows are the typed
-// ambiguity; several rows with nothing answerable answer that they are
-// unanswerable rows — the anomaly is several machines, and
-// unanswerable rows are none.
+// TestDoorWhichRowAnswers pins the second ask's typed answer at the
+// door's interface — see ADR-0001.
 func TestDoorWhichRowAnswers(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -518,8 +496,6 @@ func TestDoorWhichRowAnswers(t *testing.T) {
 			if tc.wantVM != "" && (row == nil || row.SandboxID != tc.wantVM) {
 				t.Fatalf("the ask must name the machine %s, got %v", tc.wantVM, row)
 			}
-			// the which-row ask is a read: it places nothing and
-			// costs no ensure ask
 			if asks, placed := fs.ensureCounts(); asks != 0 || len(placed) != 0 {
 				t.Fatalf("reading the listing places nothing and asks for nothing, got %d asks, placed %v", asks, placed)
 			}
@@ -527,13 +503,10 @@ func TestDoorWhichRowAnswers(t *testing.T) {
 	}
 }
 
-// TestEnsureQuota409ShowsList, moved from the vm suite and freed of its
-// global capture: the quota refusal's whole story — the door's message,
-// the Customer's listing and the way forward — renders through the
-// refusal writer the caller handed the ask, and the refusal comes back
-// as an ordinary error, because the exit code is the main error path's
-// to decide, not a helper's. The 409 backstop is a refusal: one ask, no
-// retry.
+// TestEnsureQuota409ShowsList pins the quota refusal's whole story —
+// the door's message, the Customer's listing and the way forward —
+// rendering through the refusal writer the caller handed the ask —
+// see ADR-0001.
 func TestEnsureQuota409ShowsList(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.create = func(w http.ResponseWriter, _ int) {
@@ -556,8 +529,6 @@ func TestEnsureQuota409ShowsList(t *testing.T) {
 	if !strings.Contains(story, "your VMs:") || !strings.Contains(story, "LIVE") {
 		t.Fatalf("the listing must render to the caller's writer, got %q", story)
 	}
-	// attach is gone, so the hint must not teach it — and the way forward
-	// must still be stated: the listing names the machines, kill frees a slot
 	if strings.Contains(story, "attach") {
 		t.Fatalf("quota-409 hint must not teach the removed attach command, got %q", story)
 	}
@@ -572,11 +543,8 @@ func TestEnsureQuota409ShowsList(t *testing.T) {
 	}
 }
 
-// TestQuotaListingNeverCallsARowExpired pins the shared listing wording
-// the quota refusal renders: a clock-run-out row answers nothing —
-// usually a machine Asleep for real that the door has not settled — so
-// the label names the row's answer, never "expired", a word that speaks
-// a machine's end where the row speaks only its own clock.
+// TestQuotaListingNeverCallsARowExpired pins the quota listing's label:
+// a clock-run-out row is never called expired — see ADR-0004.
 func TestQuotaListingNeverCallsARowExpired(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmA", "vmB"}

@@ -85,7 +85,7 @@ func detail(data []byte) string {
 	return "unexpected server response"
 }
 
-// mapped converts a non-2xx status into the CLI error vocabulary (phase2.md).
+// mapped converts a non-2xx status into the CLI error vocabulary.
 func mapped(resp *http.Response, data []byte) error {
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:

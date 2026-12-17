@@ -76,9 +76,6 @@ func TestVMInteractiveEntryRunsTmuxWrap(t *testing.T) {
 		t.Fatalf("want exactly one ssh call, got %d", len(lines))
 	}
 	line := lines[0]
-	// the wrap is the remote command — it follows the destination — and it
-	// comes with -t, because ssh only gives an explicit command a tty once
-	// a command is present, and tmux needs one
 	if !strings.Contains(line, "-t user@vm123 "+TmuxWrapCmd) || !strings.HasSuffix(line, TmuxWrapCmd) {
 		t.Fatalf("tmux wrap not the remote command of the interactive ssh: %s", line)
 	}
@@ -110,9 +107,6 @@ func TestVMUserRemoteCommandStaysUnwrapped(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := argLines(readLog(t, logPath))[0]
-	// a user-supplied remote command is passed through exactly as today:
-	// verbatim in the args, and nothing — no tmux wrap — after the
-	// destination
 	if strings.Contains(line, "tmux") || !strings.HasSuffix(line, "uptime user@vm123") {
 		t.Fatalf("user remote command was wrapped: %s", line)
 	}
@@ -136,16 +130,8 @@ func TestVMSSHOptionArgsStillWrap(t *testing.T) {
 	}
 }
 
-// TestVMSSHGrammarAnsweredInOneWalk pins the grammar's combined story: the
-// option table, the bare-token position and the --keep swallow are one
-// scanner's answers from one walk of the customer's ssh args, so a grammar
-// change — long options, a new option-with-value letter — is one edit in
-// that scanner and nowhere else. One invocation needs all three answers at
-// once, and every one is read off the single ssh call it produces: --keep
-// is swallowed with exactly one notice, -L's value is judged an option's
-// value and never a remote command, "--" hands the rest to ssh, and the
-// bare "uptime" starting there stands the tmux wrap down while reaching
-// ssh verbatim before the destination.
+// TestVMSSHGrammarAnsweredInOneWalk pins the grammar's combined story from
+// one walk of the customer's ssh args — see ADR-0002.
 func TestVMSSHGrammarAnsweredInOneWalk(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)
@@ -182,9 +168,6 @@ func TestVMSSHGrammarAnsweredInOneWalk(t *testing.T) {
 // a grammar change — a new option-with-value letter, long options — is one
 // edit in the scanner and this table follows it.
 func TestScanSSHArgs(t *testing.T) {
-	// every option letter that takes its value as the next token: the
-	// value is never positional, and the first bare token after it starts
-	// the user's command
 	for _, r := range sshOptsWithArg {
 		in := []string{"-" + string(r), "value", "uptime"}
 		got := scanSSHArgs(in)
@@ -237,9 +220,6 @@ func TestVMPipedStdinNeverWraps(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := argLines(readLog(t, logPath))[0]
-	// only an interactive entry runs tmux: ssh hands a piped session no
-	// pty, so this stays the plain ssh of before the wrap existed — no
-	// tmux, no forced -t, nothing after the destination
 	if strings.Contains(line, "tmux") || strings.Contains(line, " -t ") ||
 		!strings.HasSuffix(line, "user@vm123") {
 		t.Fatalf("piped stdin was wrapped in tmux: %s", line)
@@ -301,10 +281,7 @@ func TestVMTokenExpiredNoCreate(t *testing.T) {
 // the entry behavior, the no-ssh spawn guards and the pubkey bootstrap.
 
 // TestVMSleeperHearsTheWakeStory pins the entry path's rendering of the
-// door's woken outcome: a sleeping machine is woken by the ask, and the
-// Customer is told the waking — the pause before the entry opens — never
-// "found", because the machine was asleep, not there to be found. The
-// entry lands in the machine that was asleep.
+// door's woken outcome.
 func TestVMSleeperHearsTheWakeStory(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.asleep = []string{"vms"}
@@ -323,10 +300,7 @@ func TestVMSleeperHearsTheWakeStory(t *testing.T) {
 }
 
 // TestVMLiveMachineIsFoundAndEntered pins the entry path's rendering of
-// the door's answered-as-is outcome, end to end: a Customer with a
-// running machine is told it was found — the machine was there, the ask
-// handed it back — and the entry opens into that same machine, never a
-// new one.
+// the door's answered-as-is outcome.
 func TestVMLiveMachineIsFoundAndEntered(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.live = []string{"vmlive"}
@@ -352,9 +326,7 @@ func TestVMLiveMachineIsFoundAndEntered(t *testing.T) {
 }
 
 // TestVMNothingPlacesTheFirstMachine pins the entry path's rendering of
-// the door's placed outcome, end to end: a Customer with nothing is told
-// a machine is being placed — the wait the ask is about to cause — and
-// the entry opens into the machine that ask placed.
+// the door's placed outcome.
 func TestVMNothingPlacesTheFirstMachine(t *testing.T) {
 	fs := newFakeServer(t) // nothing listed: the ask places the one machine
 	setupHome(t, fs.URL)
@@ -378,13 +350,8 @@ func TestVMNothingPlacesTheFirstMachine(t *testing.T) {
 	assertNoVMDeleted(t, fs, "an entry into a placed machine")
 }
 
-// TestVMExpiredRowIsToldPlacing pins spec story 4 end to end on the
-// entry path: an unanswerable row names no machine to answer — the ask
-// places a new one — so the Customer is told placing, never "found"
-// (no machine was there to find) and never "waking" (a row that answers
-// nothing was not asleep — there was nothing to wake), and the entry
-// opens into the machine that was placed, never the unanswerable row's
-// id.
+// TestVMExpiredRowIsToldPlacing pins the entry path's rendering of the
+// door's placed outcome for an unanswerable row.
 func TestVMExpiredRowIsToldPlacing(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmdead"}

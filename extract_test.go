@@ -118,14 +118,10 @@ func TestExtractHappyPath(t *testing.T) {
 	if !strings.Contains(logged, "-czf -") {
 		t.Fatalf("remote tar command missing: %s", logged)
 	}
-	// ~/out splits to dir ~ base out; ~ stays unquoted so the remote shell
-	// expands it, base is quoted
 	if !strings.Contains(logged, `-C ~ -- 'out'`) {
 		t.Fatalf("remote tar -C/base wrong: %s", logged)
 	}
 	assertTokenInChildEnvOnly(t, logged)
-	// extract is a non-interactive stream: it never lands in tmux and never
-	// asks ssh for a tty
 	if strings.Contains(logged, "tmux") || strings.Contains(logged, " -t ") {
 		t.Fatalf("tmux or a forced -t leaked into the extract ssh argv: %s", logged)
 	}
@@ -153,12 +149,9 @@ func TestExtractCreatesDestDir(t *testing.T) {
 	}
 }
 
-// TestExtractNoLiveVM pins copy-out's half of the door's story (spec
-// story 8): with nothing running, extract asks the door like every other
-// path instead of refusing — the one ensure ask places a machine, the
-// story says placing, and the copy streams out of the machine the ask
-// answered. Extract still never enters what it asked for: one ssh call,
-// the stream, and out.
+// TestExtractNoLiveVM pins copy-out's half of the door's story: with
+// nothing running, extract asks the door like every other path instead of
+// refusing — and never enters what it asked for (ADR-0001).
 func TestExtractNoLiveVM(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)
@@ -190,11 +183,9 @@ func TestExtractNoLiveVM(t *testing.T) {
 	assertNoVMDeleted(t, fs, "an extract that places a machine")
 }
 
-// TestExtractWakesSleepingVM pins the waking half of copy-out's story,
-// mirroring the copy-in suite: a machine that fell asleep is woken by
-// the one ensure ask before the copy dials, so the stream comes out of
-// the machine that was asleep — never out of a fresh one placed past it
-// — and the story is the ask's outcome, never a guess at the row.
+// TestExtractWakesSleepingVM pins the waking half of copy-out's story:
+// the stream comes out of the woken machine, never one placed past it
+// (ADR-0001).
 func TestExtractWakesSleepingVM(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.asleep = []string{"vms"}
@@ -224,11 +215,8 @@ func TestExtractWakesSleepingVM(t *testing.T) {
 }
 
 // TestExtractSeveralRowsRefusesInsteadOfPicking pins the several-row
-// anomaly's copy-out half: a listing that does not name one machine is
-// refused before anything streams — no ssh spawn, no ensure ask — never
-// resolved by streaming out of whichever row sorted first. The refusal
-// is the copy arms' own wording: the anomaly is admitted, the copy is
-// refused, and `zert ls` is where the server's raw answer shows.
+// anomaly's copy-out half: refused before anything streams, in the copy
+// arms' own wording pointing at `zert ls` (ADR-0001).
 func TestExtractSeveralRowsRefusesInsteadOfPicking(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)
@@ -251,11 +239,8 @@ func TestExtractSeveralRowsRefusesInsteadOfPicking(t *testing.T) {
 }
 
 // TestExtractUnanswerableRowsPlaceInsteadOfRefusing pins the corrected
-// policy's copy-out half: several unanswerable rows are not the
-// several-machine anomaly — the Customer has no machine the copy could
-// choose wrong — so the copy proceeds exactly as an empty listing does:
-// the ask places a machine, the story says placing, and the stream
-// comes out of what was placed.
+// policy's copy-out half: several unanswerable rows read as none, and the
+// copy proceeds as an empty listing does (ADR-0001).
 func TestExtractUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmA", "vmB"}
@@ -350,7 +335,6 @@ func TestExtractSingleFile(t *testing.T) {
 	fs.live = []string{"vmlive"}
 	dest := t.TempDir()
 
-	// bare name (no slash) resolves against the vm home, i.e. -C ~ (unquoted)
 	if err := extractRun("note.txt", dest, os.Stderr); err != nil {
 		t.Fatal(err)
 	}

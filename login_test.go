@@ -108,14 +108,9 @@ func TestMeSessionExpiredMapping(t *testing.T) {
 
 // --- `zert login --stdin` — the GUI's non-interactive mode -----------------
 //
-// The zert app drives this binary as its hidden engine and must log a
-// customer in without prompts and without secrets in `ps`: credentials
-// arrive as two lines on stdin, the outcome as one machine-readable word
-// on stdout (ok, bad-credentials, unprovisioned, rate-limited,
-// error: <reason>), mirrored by exit status 0-4 so the app can map each to
-// its own plain-word sentence. The tests below pin that contract from the
-// outside only: argv in, stdin in, stdout/stderr/credentials-file out, and
-// what the fake API observed on the wire.
+// The stdin contract is spelled at its canonical homes (login.go:45-50,
+// README:105-110); the tests below pin it from the outside only: argv
+// in, stdin in, stdout/stderr/credentials-file out, and the wire.
 
 // loginRecord is what the fake login server saw: the credential pair that
 // reached the wire and how many times it was asked.

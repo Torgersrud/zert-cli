@@ -140,10 +140,8 @@ func TestUploadUsesLiveVM(t *testing.T) {
 	}
 }
 
-// TestUploadWakesSleepingVM pins the copy-in path's waking branch: a
-// machine that fell asleep is woken by the one ensure ask before the copy
-// dials, so the transfer and the entry after it land in the machine that
-// was asleep — never in a fresh one placed past it.
+// TestUploadWakesSleepingVM pins the copy-in path's waking branch: the
+// transfer and the entry after it land in the woken machine (ADR-0001).
 func TestUploadWakesSleepingVM(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.asleep = []string{"vms"}
@@ -178,9 +176,8 @@ func TestUploadWakesSleepingVM(t *testing.T) {
 	assertNoVMDeleted(t, fs, "an upload that wakes a sleeper")
 }
 
-// TestUploadExpiredRowSaysPlacing pins the copy-in path's half of the
-// same truth: an unanswerable row is not a sleeper, so a customer whose
-// only row is clock-run-out hears a machine being placed — never "waking".
+// TestUploadExpiredRowSaysPlacing pins the copy-in rendering: an
+// unanswerable row hears placing, never "waking" (ADR-0001).
 func TestUploadExpiredRowSaysPlacing(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmdead"}
@@ -198,11 +195,8 @@ func TestUploadExpiredRowSaysPlacing(t *testing.T) {
 }
 
 // TestUploadSeveralRowsRefusesInsteadOfPicking pins the several-row
-// anomaly's copy-in half: a listing that does not name one machine is
-// refused before anything streams — no ssh spawn, no ensure ask — never
-// resolved by silently streaming into whichever row sorted first. The
-// refusal is the copy arms' own wording: the anomaly is admitted, the
-// copy is refused, and `zert ls` is where the server's raw answer shows.
+// anomaly's copy-in half: refused before anything streams, in the copy
+// arms' own wording pointing at `zert ls` (ADR-0001).
 func TestUploadSeveralRowsRefusesInsteadOfPicking(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)
@@ -226,11 +220,8 @@ func TestUploadSeveralRowsRefusesInsteadOfPicking(t *testing.T) {
 }
 
 // TestUploadUnanswerableRowsPlaceInsteadOfRefusing pins the corrected
-// policy's copy-in half: several unanswerable rows are not the
-// several-machine anomaly — the Customer has no machine the copy could
-// choose wrong — so the copy proceeds exactly as an empty listing does:
-// the ask places a machine, the story says placing, and the copy
-// streams into what was placed.
+// policy's copy-in half: several unanswerable rows read as none, and the
+// copy proceeds as an empty listing does (ADR-0001).
 func TestUploadUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmA", "vmB"}
@@ -339,8 +330,6 @@ func TestUploadLiveVMKeepChangesNothing(t *testing.T) {
 	if err := uploadRun(dir, []string{"--keep"}, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	// --keep changes nothing: a pre-existing live vm behaves exactly like
-	// the no-flag case — copy only, no interactive entry.
 	logged := readLog(t, logPath)
 	if n := len(argLines(logged)); n != 1 {
 		t.Fatalf("--keep must not enter an already-running vm, got %d ssh calls: %s", n, logged)
@@ -418,9 +407,6 @@ func TestUploadCopyStreamForwardsSIGINTToSSH(t *testing.T) {
 		done <- uploadRun(dir, nil, strings.NewReader(""), io.Discard, io.Discard)
 	}()
 
-	// the Ctrl-C of a customer watching a long copy upload: the signal goes
-	// to this process, exactly as a terminal sends it to zert — forwarding
-	// is what the module under test must do from there
 	awaitFakeSSHReady(t, logPath)
 	if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
 		t.Fatal(err)
@@ -436,7 +422,6 @@ func TestUploadCopyStreamForwardsSIGINTToSSH(t *testing.T) {
 	if logged := readLog(t, logPath); !strings.Contains(logged, "SIGNAL SIGINT") {
 		t.Fatalf("SIGINT raised during the copy never reached the ssh child: %s", logged)
 	}
-	// and the run stops cleanly: ssh's interrupted exit code reaches the caller
 	var ee *exitError
 	if !errors.As(err, &ee) || ee.code != 130 {
 		t.Fatalf("want interrupted ssh's exit 130, got %v", err)

@@ -83,9 +83,9 @@ var (
 )
 
 // dialWS performs the tunnel handshake with a per-attempt deadline and
-// retries transient network failures; opening a relay is side-effect-free,
-// so retrying is safe (unlike POST /v1/vm). A non-101 HTTP response means
-// the server answered with intent — no retry.
+// retries transient network failures: the dial is side-effect-free, so
+// transient failures retry — a non-101 is intent, never retried, unlike
+// the ensure ask (ADR-0001).
 func dialWS(ctx context.Context, u, token string) (*websocket.Conn, error) {
 	opts := &websocket.DialOptions{
 		HTTPHeader: http.Header{"Authorization": {"Bearer " + token}},
@@ -235,16 +235,9 @@ func cmdTunnel(args []string) error {
 		return err
 	}
 	if id == tunnelMe {
-		// the stable name: one ensure ask answers the Customer's one
-		// machine — placed, woken, or returned live — before the relay
-		// opens, so the byte path dials a machine that is awake. The
-		// outcome's story is silenced — io.Discard, because this path
-		// renders nothing into the pipe — but a refusal's way forward
-		// is never silenced: the quota listing and its hint reach this
-		// command's own error stream, and the id the ask resolved stays
-		// invisible. A refusal passes through with its message: the
-		// Customer learns the wake path or the reason, never a silent
-		// hang.
+		// the stable name: one ensure ask before the relay opens; the
+		// outcome story is silenced here (io.Discard) and a refusal's
+		// way forward never is (ADR-0001:42-48; GLOSSARY.md "Stable name").
 		vm, _, err := askMachine(api{host: host, token: token}, io.Discard, os.Stderr)
 		if err != nil {
 			return err
@@ -260,7 +253,6 @@ func resolveTunnelTarget() (host, token string, err error) {
 	envToken := os.Getenv("ZERT_TUNNEL_TOKEN")
 	envHost := os.Getenv("ZERT_HOST")
 
-	// Both supplied via env: allowed; no stored token is involved.
 	if envToken != "" && envHost != "" {
 		h, e := checkHost(envHost)
 		if e != nil {
@@ -297,7 +289,6 @@ func resolveTunnelTarget() (host, token string, err error) {
 		return "", "", errors.New("ZERT_HOST differs from the host you logged in to; run `zert login`")
 	}
 
-	// host comes from stored credentials
 	if !c.Insecure {
 		h, e1 := checkHost(c.Host)
 		if e1 != nil {

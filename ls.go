@@ -49,13 +49,10 @@ func expiryLabel(r vmRow) string {
 	case r.Creating:
 		return "creating"
 	case r.Asleep:
-		// a sleeping machine is listed as itself, never as expired: the
-		// state word comes from the door's flag, not the clock
+		// the state word comes from the door's flag, not the clock (ADR-0004)
 		return "asleep"
 	case !r.Live:
-		// a clock-run-out row answers nothing — usually a machine
-		// Asleep for real that the door has not settled — so the label
-		// names the row's answer, never a machine's end
+		// the label names the row's answer, never a machine's end (ADR-0004)
 		return "unanswerable"
 	default:
 		return durationLeft(r) + " left"

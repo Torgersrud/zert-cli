@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 )
 
 // version is set at build time via -ldflags "-X main.version=...".
@@ -16,8 +17,9 @@ type exitError struct {
 
 func (e *exitError) Error() string { return e.err.Error() }
 
-func usage() {
-	fmt.Fprint(os.Stderr, `zert — your hosted vm, from the command line
+// usageText is the bare answer's every line, verbatim — the inversion
+// renders it, plain mode reprints it, so the words live once.
+const usageText = `zert — your hosted vm, from the command line
 
   zert login [--stdin]        authenticate (GUIs: the --stdin contract is in the README)
   zert vm                     your machine, and an ssh session into it
@@ -28,7 +30,12 @@ func usage() {
   zert kill [<id>..]          end vms — bare kill ends every one you have, same as all
 
 read more: github.com/Torgersrud/zert-cli#readme
-`)
+`
+
+func usage() {
+	for _, line := range strings.Split(strings.TrimRight(usageText, "\n"), "\n") {
+		fmt.Fprintln(os.Stderr, usageRow(line))
+	}
 }
 
 func main() {

@@ -118,6 +118,93 @@ func TestVerbColumnPlainFallbackIsTheSameFragments(t *testing.T) {
 	}
 }
 
+// TestOutcomeRowWithoutAnAsideIsTheBareBoldFact pins the confirmed
+// logout's shape: an outcome with nothing to join keeps no " · " — the
+// aside is optional and the fact stands alone (prototype d38d581's
+// bare "logged out").
+func TestOutcomeRowWithoutAnAsideIsTheBareBoldFact(t *testing.T) {
+	withNoColor(t, false)
+	colored := outcomeRow("logged out", "")
+	if got, want := colored, "\x1b[1mlogged out\x1b[22m"; got != want {
+		t.Fatalf("an outcome with no aside is the bare bold fact, got %q, want %q", got, want)
+	}
+	withNoColor(t, true)
+	if got, want := outcomeRow("logged out", ""), "logged out"; got != want {
+		t.Fatalf("plain no-aside outcome = %q, want %q", got, want)
+	}
+}
+
+// TestWarningRowPadsThenColors pins the warning's place in the verb
+// column: the same pad-then-color shape, the verb yellowed instead of
+// dimmed or bolded — a warning is neither in flight nor landed, it
+// names the kind of row it is. The verb is padded to 10 as a bare
+// string and only then colored; padding a colored string counts the
+// ANSI escape bytes, and every column after it collapses.
+func TestWarningRowPadsThenColors(t *testing.T) {
+	withNoColor(t, false)
+	colored := warningRow("warning", "sending credentials over an unencrypted connection")
+	if !strings.Contains(colored, "\x1b[") {
+		t.Fatalf("color must be on for the pad-then-color pin, got %q", colored)
+	}
+	if got, want := ansiRE.ReplaceAllString(colored, ""), "warning    sending credentials over an unencrypted connection"; got != want {
+		t.Fatalf("colored row stripped of attributes = %q, want %q — the padding must not count ANSI bytes", got, want)
+	}
+}
+
+// TestWarningRowPlainFallbackIsTheSameFragments pins the TTY/plain rule
+// for the warning row: NoColor turns Sprint into a pass-through, so a
+// pipe prints the identical fragment bytes — one wording everywhere,
+// no second plain rendering and no mode-dependent wording.
+func TestWarningRowPlainFallbackIsTheSameFragments(t *testing.T) {
+	withNoColor(t, false)
+	colored := warningRow("obsolete", "--keep — VMs no longer die on exit")
+	withNoColor(t, true)
+	plain := warningRow("obsolete", "--keep — VMs no longer die on exit")
+	if got, want := ansiRE.ReplaceAllString(colored, ""), plain; got != want {
+		t.Fatalf("the pipe must print the TTY's fragments: stripped %q, plain %q", got, want)
+	}
+	if got, want := plain, "obsolete   --keep — VMs no longer die on exit"; got != want {
+		t.Fatalf("plain warning row = %q, want %q", got, want)
+	}
+}
+
+// TestUsageRowInvertsCommandAndProse pins C's inversion, which D
+// reuses unchanged (prototype d38d581): a command line renders its
+// command bold and its prose dim, every other line is prose — dim
+// throughout. The stripped bytes are the line's own, so the block's
+// alignment survives the inversion.
+func TestUsageRowInvertsCommandAndProse(t *testing.T) {
+	withNoColor(t, false)
+	cmd := "  zert login [--stdin]        authenticate (GUIs: the --stdin contract is in the README)"
+	colored := usageRow(cmd)
+	if !strings.HasPrefix(colored, "  \x1b[1mzert login [--stdin]") {
+		t.Fatalf("the command is the bold half, got %q", colored)
+	}
+	if !strings.Contains(colored, "\x1b[2m        authenticate") {
+		t.Fatalf("the prose is the dim half, got %q", colored)
+	}
+	if got, want := ansiRE.ReplaceAllString(colored, ""), cmd; got != want {
+		t.Fatalf("the inversion changes no bytes: stripped %q, want %q", got, want)
+	}
+	prose := "zert — your hosted vm, from the command line"
+	if got := usageRow(prose); !strings.HasPrefix(got, "\x1b[2m"+prose) {
+		t.Fatalf("a prose line dims throughout, got %q", got)
+	}
+}
+
+// TestUsageRowPlainFallbackIsTheSameFragments pins the TTY/plain rule
+// for the inverted block: NoColor turns Sprint into a pass-through, so
+// a pipe reprints the block's own bytes — one wording everywhere, no
+// second plain rendering and no mode-dependent wording.
+func TestUsageRowPlainFallbackIsTheSameFragments(t *testing.T) {
+	withNoColor(t, true)
+	for _, line := range strings.Split(strings.TrimRight(usageText, "\n"), "\n") {
+		if got := usageRow(line); got != line {
+			t.Fatalf("plain mode must reprint the block's bytes: %q became %q", line, got)
+		}
+	}
+}
+
 // TestFieldRowPlainFallbackIsTheSameFragments pins the TTY/plain rule:
 // NoColor turns Sprint into a pass-through, so a pipe prints the
 // identical fragment bytes — one wording everywhere, no second plain

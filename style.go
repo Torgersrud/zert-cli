@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/fatih/color"
 )
@@ -21,10 +22,11 @@ import (
 // The D decision's reasoning lives with the fold-in tickets (#40–#44).
 
 var (
-	green = color.New(color.FgGreen)
-	cyan  = color.New(color.FgCyan)
-	dim   = color.New(color.Faint)
-	bold  = color.New(color.Bold)
+	green  = color.New(color.FgGreen)
+	cyan   = color.New(color.FgCyan)
+	dim    = color.New(color.Faint)
+	bold   = color.New(color.Bold)
+	yellow = color.New(color.FgYellow)
 )
 
 // fieldRow renders one field-block row: the key padded to 8, then
@@ -55,7 +57,40 @@ func eventRow(verb, detail string) string {
 // outcomeRow renders a landed outcome whose detail is an aside, not
 // column material: the bold outcome joined to its dim " · " detail —
 // the ready line's lease, the login outcome's email (prototype
-// d38d581).
+// d38d581). An outcome with no aside stands as the bare bold fact —
+// the confirmed logout has nothing to join (prototype d38d581's bare
+// "logged out").
 func outcomeRow(outcome, detail string) string {
+	if detail == "" {
+		return bold.Sprint(outcome)
+	}
 	return bold.Sprint(outcome) + dim.Sprint(" · "+detail)
+}
+
+// warningRow renders the verb column's warning: the same pad-then-color
+// shape, the verb yellowed because a warning is neither in flight nor
+// landed — the verb names the kind of row it is (the unencrypted
+// connection, the obsolete flag), and the detail says the rest. No
+// WARNING: prefix; the column carries the kind (prototype d38d581).
+func warningRow(verb, detail string) string {
+	return fmt.Sprintf("%s %s", yellow.Sprint(fmt.Sprintf("%-10s", verb)), detail)
+}
+
+// usageRow renders one line of the usage block inverted: a command
+// line is its command bold and its prose dim, every other line is
+// prose, dim throughout — C's inversion, which D reuses unchanged
+// (prototype d38d581). The command is found by the line's own shape —
+// a `zert …` line whose alignment gap separates command from prose —
+// and the gap is reprinted, so plain mode reprints the block's bytes
+// exactly.
+func usageRow(line string) string {
+	trimmed := strings.TrimLeft(line, " ")
+	indent := line[:len(line)-len(trimmed)]
+	if strings.HasPrefix(trimmed, "zert") {
+		parts := strings.SplitN(trimmed, "  ", 2)
+		if len(parts) == 2 {
+			return indent + bold.Sprint(parts[0]) + dim.Sprint("  "+parts[1])
+		}
+	}
+	return dim.Sprint(line)
 }

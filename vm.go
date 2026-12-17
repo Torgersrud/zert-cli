@@ -79,8 +79,8 @@ func vmRun(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stderr, "vm %s ready (expires in %s)\n", vm.SandboxID,
-		time.Until(time.Unix(int64(vm.ExpiresAt), 0)).Round(time.Second))
+	fmt.Fprintln(stderr, outcomeRow("vm "+vm.SandboxID+" ready",
+		"lease "+time.Until(time.Unix(int64(vm.ExpiresAt), 0)).Round(time.Second).String()+" left"))
 
 	return enterVM(vmLink{creds: creds, vm: vm}, scan, stdin, stdout, stderr)
 }

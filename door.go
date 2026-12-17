@@ -211,14 +211,18 @@ func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 	case http.StatusConflict:
 		// the quota refusal composes the shapes: the couplet — the
 		// server's detail as the fact, the way forward dim below —
-		// then the dim label on the Customer's listing, then the table
-		fmt.Fprintln(refusal, couplet(detail(data),
+		// then the dim label on the Customer's listing, then the table.
+		// It renders here, through the caller's writer, and returns
+		// typed (wording.go's renderedRefusal) so the funnel carries
+		// the exit without printing the fact a second time.
+		fact := detail(data)
+		fmt.Fprintln(refusal, couplet(fact,
 			"zert ls lists your VMs · zert kill <id> (or zert kill all) frees a slot"))
 		fmt.Fprintln(refusal, dim.Sprint("your VMs:"))
 		if rows, err := listVMs(a); err == nil {
 			printVMs(refusal, rows)
 		}
-		return nil, errors.New("quota reached")
+		return nil, &renderedRefusal{fact: fact}
 	default:
 		return nil, mapped(resp, data)
 	}

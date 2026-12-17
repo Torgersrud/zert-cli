@@ -90,6 +90,13 @@ func main() {
 			}
 			os.Exit(ee.code)
 		}
+		if alreadyRendered(err) {
+			// the refusal already printed through the caller's writer
+			// (the door's quota composition) — the exit is the
+			// ordinary error path's, the rendering already happened
+			// (wording.go)
+			os.Exit(1)
+		}
 		fmt.Fprintln(os.Stderr, errCouplet(err))
 		os.Exit(1)
 	}

@@ -96,7 +96,10 @@ table-driven at the style module.
   rejected: the module prints to no global and owns no exit code. The
   quota refusal's listing and hint render through the caller's writer and
   the refusal returns as an ordinary error for the main error path to
-  exit on; a helper that captures globals is a helper the caller can
+  exit on — typed (`renderedRefusal`, wording.go) so the main path exits
+  without rendering the fact a second time: the funnel's one
+  recognition rule, and the fact stays on the Customer's screen exactly
+  once; a helper that captures globals is a helper the caller can
   neither test nor silence, and the stable name needs both.
 - **Waiting for the wire to carry the outcome** — rejected: the door's
   wire contract is taken as it is (spec #30, out of scope). If the 201

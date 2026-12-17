@@ -88,3 +88,25 @@ func errCouplet(err error) string {
 	fact, way := coupletFragments(err)
 	return couplet(fact, way)
 }
+
+// renderedRefusal is the refusal the caller's writer already printed —
+// the quota composition: the couplet, the listing label, the ruled
+// table, all rendered by the door before the error returns (ADR-0001:
+// the door renders through the caller's writer and returns an
+// ordinary error; it owns no exit policy). Typed so the one funnel
+// can tell it from a refusal still to render: the funnel carries the
+// exit and renders nothing, because a second fact beneath the listing
+// is the same truth printed twice.
+type renderedRefusal struct {
+	fact string
+}
+
+func (r *renderedRefusal) Error() string { return r.fact }
+
+// alreadyRendered is the funnel's one recognition rule: whether the
+// error is a refusal the caller's writer already printed — render
+// nothing, and let the ordinary error path carry the exit.
+func alreadyRendered(err error) bool {
+	var rr *renderedRefusal
+	return errors.As(err, &rr)
+}

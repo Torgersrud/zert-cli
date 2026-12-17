@@ -562,7 +562,18 @@ func TestEnsureQuota409ShowsList(t *testing.T) {
 	if errors.As(err, &ee) {
 		t.Fatalf("the door owns no exit policy: the quota refusal must be an ordinary error, got %T", err)
 	}
+	// the refusal the door already rendered returns typed, so the one
+	// funnel carries the exit without rendering the fact a second
+	// time — the Customer read the couplet, the label and the table,
+	// and a second red fact beneath the table is the same truth
+	// printed twice (wording.go's renderedRefusal)
+	if !alreadyRendered(err) {
+		t.Fatalf("the rendered refusal must return typed for the funnel to recognize, got %T", err)
+	}
 	story := stderr.String()
+	if got := strings.Count(story, "quota reached"); got != 1 {
+		t.Fatalf("the fact renders exactly once — the recognized return makes the door's rendering the whole story, got %d occurrences in %q", got, story)
+	}
 	if !strings.Contains(story, "quota reached (1 live VM)") {
 		t.Fatalf("the door's refusal message must render to the caller's writer, got %q", story)
 	}

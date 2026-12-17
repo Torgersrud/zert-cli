@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -91,5 +92,28 @@ func TestErrCoupletRendersAnyError(t *testing.T) {
 	}
 	if got, want := errCouplet(errors.New("wire trouble")), "wire trouble"; got != want {
 		t.Fatalf("a plain error is the bare fact, got %q, want %q", got, want)
+	}
+}
+
+// TestTheFunnelDoesNotRerenderTheRefusalTheDoorAlreadyPrinted pins the
+// funnel's one recognition rule (main's error path, which os.Exits and
+// cannot be driven from a test — this is its decision, tested): the
+// quota refusal already rendered through the caller's writer — the
+// couplet, the listing label, the ruled table — so its error returns
+// typed and the funnel carries the exit without a second rendering,
+// keeping the fact on the Customer's screen exactly once. A wording
+// refusal and a plain error are still the funnel's to render.
+func TestTheFunnelDoesNotRerenderTheRefusalTheDoorAlreadyPrinted(t *testing.T) {
+	quota := &renderedRefusal{fact: "quota reached (1 live VM)"}
+	if !alreadyRendered(quota) {
+		t.Fatalf("the rendered refusal must be recognized, got %v", quota)
+	}
+	if !alreadyRendered(fmt.Errorf("ask failed: %w", quota)) {
+		t.Fatalf("recognition must survive wrapping — the error travels through returning callers")
+	}
+	for _, err := range []error{errSessionExpired, errors.New("wire trouble")} {
+		if alreadyRendered(err) {
+			t.Fatalf("a refusal still to render must not be recognized, got %T", err)
+		}
 	}
 }

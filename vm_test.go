@@ -42,8 +42,11 @@ func TestVMKeepWarnsObsoleteAndNeverKills(t *testing.T) {
 	if n := strings.Count(stderr.String(), "obsolete"); n != 1 {
 		t.Fatalf("want exactly one --keep deprecation notice on stderr, got %d in %q", n, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "no longer die on exit") {
-		t.Fatalf("notice must say vms no longer die on exit, got %q", stderr.String())
+	if !strings.Contains(stderr.String(), "--keep — VMs no longer die on exit") {
+		t.Fatalf("the notice's detail names the flag and the consequence, VMs in the glossary's capitalization, got %q", stderr.String())
+	}
+	if strings.Contains(stderr.String(), "vms no longer die on exit") {
+		t.Fatalf("lowercase vms is the stale fragment, got %q", stderr.String())
 	}
 	assertNoVMDeleted(t, fs, "--keep")
 }

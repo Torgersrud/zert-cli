@@ -358,6 +358,35 @@ func TestLoginStdinWantsTwoLines(t *testing.T) {
 	}
 }
 
+// TestLoginInsecureWarnsInClear pins the unencrypted-connection
+// warning's D shape: the verb column's yellow row — no WARNING: shout
+// and no zert: prefix, the column's verb names the kind of row it is
+// (prototype d38d581). The warning rides stderr; stdout keeps only
+// --stdin's machine words, which the suite above pins untouched.
+func TestLoginInsecureWarnsInClear(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	ts := stubLogin(t, 200, map[string]any{"token": "tok-abc", "ssh_pubkey": nil})
+	defer ts.Close()
+	overridePrompts(t, "bob@example.com", "hunter2")
+	withNoColor(t, true)
+
+	msg := captureStderr(t, func() {
+		if err := cmdLogin([]string{"--host", ts.URL, "--insecure"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, want := range []string{"warning", "sending credentials over an unencrypted connection"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("the warning is the verb column's row, want %q, got %q", want, msg)
+		}
+	}
+	for _, stale := range []string{"WARNING:", "zert:"} {
+		if strings.Contains(msg, stale) {
+			t.Fatalf("the warning carries no %q prefix — the column names the row, got %q", stale, msg)
+		}
+	}
+}
+
 // TestLoginInteractiveAccountDisabledKeepsVocabulary pins that the new 403
 // branch changed nothing for humans at a terminal: the same apiError
 // vocabulary, no exitError, so `zert login` keeps its single exit status

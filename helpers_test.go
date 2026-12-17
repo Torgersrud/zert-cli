@@ -28,6 +28,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ type fakeServer struct {
 	keyUploaded string
 	pubkey      *string        // what /v1/me reports
 	live        []string       // sandbox ids reported as live by GET /v1/vm
-	asleep      []string       // ids reported as asleep: live=false, asleep=true, no clock (the door answers expires_at null)
+	asleep      []string       // ids reported as asleep on the real wire: live=true (Live includes Asleep), asleep=true, no clock (the door answers expires_at null)
 	creating    []string       // ids reported as mid-create: live=false, creating=true
 	expired     []string       // sandbox ids reported as not live by GET /v1/vm
 	deleteFail  map[string]int // id -> status code for failing DELETEs
@@ -138,13 +139,15 @@ func newFakeServer(t *testing.T) *fakeServer {
 				"sandbox_id": id, "expires_at": 9999999999.0, "live": true,
 			})
 		}
-		// sleep-model rows per the door's contract (public.py list_vm): an
-		// Asleep row is listed as itself — never "no VMs" — and carries no
-		// deadline, so a reader must take its state from the flag, never
-		// from the clock
+		// sleep-model rows on the real wire (public.py list_vm, pinned
+		// byte for byte by the backend's own test_api.py): an Asleep row
+		// is listed as itself — never "no VMs" — answers live=true,
+		// because Live includes Asleep, and carries no deadline, so a
+		// reader must take its state from the flag, never from the clock
 		for _, id := range fs.asleep {
 			rows = append(rows, map[string]any{
-				"sandbox_id": id, "expires_at": nil, "live": false, "asleep": true,
+				"sandbox_id": id, "expires_at": nil, "live": true,
+				"creating": false, "asleep": true,
 			})
 		}
 		for _, id := range fs.creating {
@@ -206,6 +209,36 @@ func (fs *fakeServer) ensureCounts() (asks int, placed []string) {
 	fs.mu.Lock()
 	defer fs.mu.Unlock()
 	return fs.ensureAsks, append([]string(nil), fs.placed...)
+}
+
+// TestFakeSpeaksTheSleepersWire pins the fake's sleeper row to the
+// backend's own wire truth (~/dev/tests/test_api.py pins the same row
+// byte for byte): a sleeper answers live=true with no deadline — Live
+// includes Asleep — and a fake that answers live=false again would hide
+// a status-or-copy bug behind a sleeper the real door never sends.
+func TestFakeSpeaksTheSleepersWire(t *testing.T) {
+	fs := newFakeServer(t)
+	fs.asleep = []string{"vms"}
+
+	resp, err := http.Get(fs.URL + "/v1/vm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var rows []map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("want the sleeper's one row, got %v", rows)
+	}
+	want := map[string]any{
+		"sandbox_id": "vms", "expires_at": nil, "live": true,
+		"creating": false, "asleep": true,
+	}
+	if !reflect.DeepEqual(rows[0], want) {
+		t.Fatalf("the fake must speak the backend's sleeper row, got %v, want %v", rows[0], want)
+	}
 }
 
 func strptr(s string) *string { return &s }

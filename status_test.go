@@ -211,6 +211,9 @@ func TestStatusSleepingSaysAsleep(t *testing.T) {
 	if !strings.Contains(out, "asleep") {
 		t.Fatalf("status must say asleep, got %q", out)
 	}
+	if strings.Contains(out, "running") {
+		t.Fatalf("a sleeper is Live but not running — never told running with the clock it does not have, got %q", out)
+	}
 	if strings.Contains(out, "expired") {
 		t.Fatalf("a sleeping machine is never expired, got %q", out)
 	}

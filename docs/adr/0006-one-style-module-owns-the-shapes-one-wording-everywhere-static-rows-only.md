@@ -97,8 +97,11 @@ table; the bare answer inverts the usage block.
   never spellings.
 - The prefix retirement is pinned by `TestTheZertPrefixIsRetired`
   (main_test.go): a scan of the package's own source for the retired
-  prefixes, self-armed — the scan's literals are assembled from
-  halves so the pin is not itself an occurrence.
+  prefixes — the `zert:`/`zert tunnel:` prefix and the `WARNING:`
+  shout, the anywhere-invariant — self-armed: the scan's literals are
+  assembled from halves so the pin is not itself an occurrence.
+  login_test keeps its own negative on the rendered warning (the
+  bytes the Customer reads, a seam the source scan cannot see).
 - The ruled table's column widths are fixed, not adaptive: an
   over-long label overflows its column rather than reflowing the
   table. Accepted because the vocabulary is closed — ids are the

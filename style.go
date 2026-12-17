@@ -116,7 +116,7 @@ func tableRow(id string, live bool, state string, creating bool) string {
 // shape, the verb yellowed because a warning is neither in flight nor
 // landed — the verb names the kind of row it is (the unencrypted
 // connection, the obsolete flag), and the detail says the rest. No
-// WARNING: prefix; the column carries the kind (prototype d38d581).
+// shout prefix; the column carries the kind (prototype d38d581).
 func warningRow(verb, detail string) string {
 	return fmt.Sprintf("%s %s", yellow.Sprint(fmt.Sprintf("%-10s", verb)), detail)
 }

@@ -78,11 +78,15 @@ func TestUsageTeachesNoAttachCommand(t *testing.T) {
 
 // TestTheZertPrefixIsRetired pins the fold-in's retirement (#41): no
 // rendering carries the `zert` or `zert tunnel` prefix (with its
-// colon) — the couplet's red fact is the first thing the Customer
-// reads, and the command's name adds nothing a shell prompt has not
-// already said. The scan reads the package's own source, so a
-// reintroduced prefix fails here instead of in review; the literals
-// are assembled from halves so this pin is not itself an occurrence.
+// colon), and (#44) no warning shouts its WARNING prefix — the
+// couplet's red fact is the first thing the Customer reads, the
+// command's name adds nothing a shell prompt has not already said,
+// and the verb column's yellow row names the warning's kind. The scan
+// reads the package's own source, so a reintroduced prefix anywhere
+// fails here instead of in review — the anywhere-invariant, not the
+// one login_test also pins on the rendered warning itself; the
+// literals are assembled from halves so this pin is not itself an
+// occurrence.
 func TestTheZertPrefixIsRetired(t *testing.T) {
 	files, err := os.ReadDir(".")
 	if err != nil {
@@ -96,7 +100,7 @@ func TestTheZertPrefixIsRetired(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, prefix := range []string{"zert" + ":", "zert tunnel" + ":"} {
+		for _, prefix := range []string{"zert" + ":", "zert tunnel" + ":", "WARNING" + ":"} {
 			if strings.Contains(string(src), prefix) {
 				t.Fatalf("%s still renders the %q prefix", f.Name(), prefix)
 			}

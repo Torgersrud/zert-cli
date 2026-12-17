@@ -43,23 +43,31 @@ func wsURL(host, id string) (string, error) {
 // closeCodeMsg is the fallback table for servers that close without a
 // reason. Its 4403 line covers two truths the wire cannot tell apart: the
 // server refuses an id that is not one of the Customer's machines and a
-// sleeping one with the same bare close and no reason, so the message
+// sleeping one with the same bare close and no reason, so the refusal
 // admits both and teaches the way back — connecting is what wakes a
-// sleeper. 4401 and 4410 name the shared wordings (wording.go): the table
-// translates wire codes, it never restates a rule.
-var closeCodeMsg = map[websocket.StatusCode]string{
-	4401: errSessionExpired.Error(),
-	4403: "no such vm (or not yours), or it is asleep — connecting to it (zert vm / ssh zert) wakes it",
-	4410: errVMGone.Error(),
+// sleeper. 4401 and 4410 name the shared refusals (wording.go): the
+// table translates wire codes, it never restates a rule.
+var closeCodeMsg = map[websocket.StatusCode]*refusal{
+	4401: errSessionExpired,
+	4403: {
+		fact: "no such VM (or not yours), or it is asleep",
+		way:  "connecting to it (zert vm / ssh zert) wakes it",
+	},
+	4410: errVMGone,
 }
 
-// closeMsg prefers the server's close reason, falling back to the
-// code table for servers that close without one.
-func closeMsg(ce websocket.CloseError) string {
+// closeMsg prefers the server's close reason, falling back to the code
+// table for servers that close without one. Either way the answer is a
+// refusal; nil means the close said nothing this zert can word.
+func closeMsg(ce websocket.CloseError) error {
 	if ce.Reason != "" {
-		return ce.Reason
+		// the reason is server-supplied text reaching a terminal
+		return &refusal{fact: sanitize(ce.Reason)}
 	}
-	return closeCodeMsg[ce.Code]
+	if r, ok := closeCodeMsg[ce.Code]; ok {
+		return r
+	}
+	return nil
 }
 
 const (
@@ -188,8 +196,11 @@ func tunnelRun(ctx context.Context, host, id, token string, in io.Reader, out io
 			if rerr != nil {
 				var ce websocket.CloseError
 				if errors.As(rerr, &ce) {
-					if msg := closeMsg(ce); msg != "" {
-						fmt.Fprintf(os.Stderr, "zert tunnel: %s\n", msg)
+					if msg := closeMsg(ce); msg != nil {
+						// the close's refusal renders as the couplet,
+						// never a second wording — nothing human
+						// touches stdout
+						fmt.Fprintln(os.Stderr, errCouplet(msg))
 					}
 					errc <- nil
 					return
@@ -200,7 +211,9 @@ func tunnelRun(ctx context.Context, host, id, token string, in io.Reader, out io
 			// text frames are server notices, never ssh bytes: writing them to
 			// stdout corrupts the encrypted stream (fatal "Connection corrupted")
 			if mt == websocket.MessageText {
-				fmt.Fprintf(os.Stderr, "zert tunnel: %s\n", strings.TrimSpace(string(data)))
+				// a notice is the couplet's fact — server-supplied text,
+				// sanitized before the coloring composes around it
+				fmt.Fprintln(os.Stderr, couplet(sanitize(strings.TrimSpace(string(data))), ""))
 				continue
 			}
 			if _, werr := out.Write(data); werr != nil {
@@ -263,7 +276,7 @@ func resolveTunnelTarget() (host, token string, err error) {
 
 	c, e := loadCredentials()
 	if e != nil {
-		return "", "", errors.New("run `zert login` first")
+		return "", "", errNotLoggedIn
 	}
 	token = envToken
 	if token == "" {

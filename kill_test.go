@@ -9,13 +9,13 @@ import (
 
 func TestKillRejectsTraversalID(t *testing.T) {
 	// validation runs before requireLogin, so no creds are needed here
-	if err := cmdKill([]string{"../me"}); err == nil || !strings.Contains(err.Error(), "invalid vm id") {
+	if err := cmdKill([]string{"../me"}); err == nil || !strings.Contains(err.Error(), "invalid VM id") {
 		t.Fatalf("want invalid-vm-id error, got %v", err)
 	}
 }
 
 func TestKillMultipleRejectsAnyBadID(t *testing.T) {
-	if err := cmdKill([]string{"vm1", "../me"}); err == nil || !strings.Contains(err.Error(), "invalid vm id") {
+	if err := cmdKill([]string{"vm1", "../me"}); err == nil || !strings.Contains(err.Error(), "invalid VM id") {
 		t.Fatalf("want invalid-vm-id error, got %v", err)
 	}
 }

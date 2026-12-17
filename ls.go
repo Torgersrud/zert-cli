@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"text/tabwriter"
 	"time"
 )
 
@@ -59,13 +58,16 @@ func expiryLabel(r vmRow) string {
 	}
 }
 
+// printVMs renders the listing as the ruled table: the dim header, the
+// rule beneath it, one row per machine — the shapes live in the style
+// module (pad-then-color holds there), the state word each row carries
+// stays expiryLabel's law (ADR-0004).
 func printVMs(w io.Writer, rows []vmRow) {
-	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tLIVE\tEXPIRES\tCREATING")
+	fmt.Fprintln(w, tableHeader())
+	fmt.Fprintln(w, tableRule())
 	for _, r := range rows {
-		fmt.Fprintf(tw, "%s\t%v\t%s\t%v\n", r.SandboxID, r.Live, expiryLabel(r), r.Creating)
+		fmt.Fprintln(w, tableRow(r.SandboxID, r.Live, expiryLabel(r), r.Creating))
 	}
-	_ = tw.Flush()
 }
 
 func cmdLS([]string) error {

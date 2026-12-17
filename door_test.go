@@ -569,6 +569,9 @@ func TestEnsureQuota409ShowsList(t *testing.T) {
 	if !strings.Contains(story, "your VMs:") || !strings.Contains(story, "LIVE") {
 		t.Fatalf("the listing must render to the caller's writer, got %q", story)
 	}
+	if !strings.Contains(story, "─") {
+		t.Fatalf("the listing beneath the refusal is the ruled table, got %q", story)
+	}
 	if strings.Contains(story, "hint:") {
 		t.Fatalf("the way forward is the couplet's dim line, not a hint: prefix, got %q", story)
 	}

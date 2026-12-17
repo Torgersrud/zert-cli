@@ -1,6 +1,9 @@
 package main
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // The cross-command wordings: every customer-facing truth two paths
 // share is spelled once here, as a refusal — the fact the Customer
@@ -28,11 +31,25 @@ type refusal struct {
 	way  string
 }
 
-func (r *refusal) Error() string {
-	if r.way == "" {
-		return r.fact
+// coupletLayout is the refusal shape's one layout: the fact alone
+// when no way forward is named, else the fact with the way forward
+// indented two spaces on the line below — the indent joins the way
+// before the row renderer runs, like the columns' padding. Both
+// forms build on it: the plain error message renders each fragment
+// as its own bytes (fmt.Sprint, the identity for one fragment), the
+// colored couplet (style.go) passes the couplet's colors — so the
+// pipe and the TTY print the same layout and the two forms cannot
+// drift apart (ADR-0006: one wording in both modes). The renderers
+// share the color library's own Sprint signature.
+func coupletLayout(fact, way string, renderFact, renderWay func(...any) string) string {
+	if way == "" {
+		return renderFact(fact)
 	}
-	return r.fact + "\n  " + r.way
+	return renderFact(fact) + "\n" + renderWay("  "+way)
+}
+
+func (r *refusal) Error() string {
+	return coupletLayout(r.fact, r.way, fmt.Sprint, fmt.Sprint)
 }
 
 var (

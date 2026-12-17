@@ -95,6 +95,23 @@ func TestErrCoupletRendersAnyError(t *testing.T) {
 	}
 }
 
+// TestTheRefusalsMessageAndItsRenderingShareTheLayout guards the one
+// home the couplet's layout lives in (coupletLayout, wording.go):
+// the plain error message and the colored couplet both build on it,
+// so the fragments a pipe prints and the fragments a TTY prints
+// cannot drift apart — same words, same two-line shape (ADR-0006's
+// one-wording-in-both-modes, layout included).
+func TestTheRefusalsMessageAndItsRenderingShareTheLayout(t *testing.T) {
+	withNoColor(t, false)
+	if got, want := ansiRE.ReplaceAllString(errCouplet(errSessionExpired), ""), errSessionExpired.Error(); got != want {
+		t.Fatalf("the couplet and the message must share the layout: stripped %q, message %q", got, want)
+	}
+	withNoColor(t, true)
+	if got, want := errCouplet(errInvalidVMID), errInvalidVMID.Error(); got != want {
+		t.Fatalf("the fact-only couplet shares it too: %q, message %q", got, want)
+	}
+}
+
 // TestTheFunnelDoesNotRerenderTheRefusalTheDoorAlreadyPrinted pins the
 // funnel's one recognition rule (main's error path, which os.Exits and
 // cannot be driven from a test — this is its decision, tested): the

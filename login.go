@@ -201,6 +201,6 @@ func cmdLogin(args []string) error {
 		fmt.Println(stdinOK)
 		return nil
 	}
-	fmt.Fprintln(os.Stderr, outcomeRow("logged in", email+" · "+normalized))
+	fmt.Fprintln(os.Stderr, outcomeRow("logged in", joinAsides(email, normalized)))
 	return nil
 }

@@ -237,7 +237,8 @@ func uploadRun(arg string, sshArgs []string, stdin io.Reader, stdout, stderr io.
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(stderr, eventRow("uploaded", abs+" · "+humanBytes(raw)+" → "+humanBytes(packed)))
+	fmt.Fprintln(stderr, eventRow("uploaded", joinAsides(abs,
+		humanBytes(raw)+" → "+humanBytes(packed))))
 
 	// leaving the entered vm never ends it: only `zert kill` ends a machine (ADR-0004)
 	if created || len(scan.args) > 0 {

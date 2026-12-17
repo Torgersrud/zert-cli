@@ -28,7 +28,8 @@ func cmdLogout([]string) error {
 	if revoked {
 		fmt.Println(outcomeRow("logged out", ""))
 	} else {
-		fmt.Println(outcomeRow("logged out locally", "server did not confirm token revocation · tokens expire after 30 days"))
+		fmt.Println(outcomeRow("logged out locally",
+			joinAsides("server did not confirm token revocation", "tokens expire after 30 days")))
 	}
 	return nil
 }

@@ -188,8 +188,8 @@ func extractRun(vmPathArg, dest string, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(stderr, eventRow("extracted", fmt.Sprintf("%d files · %s → %s",
-		files, humanBytes(raw), humanBytes(compressed))))
+	fmt.Fprintln(stderr, eventRow("extracted", joinAsides(fmt.Sprintf("%d files", files),
+		humanBytes(raw)+" → "+humanBytes(compressed))))
 	return nil
 }
 

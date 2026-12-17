@@ -31,13 +31,22 @@ var (
 	redBold = color.New(color.FgRed, color.Bold)
 )
 
+// padded is the load-bearing shape every column shares: the fragment
+// padded to its width as a bare string, then colored (pad-then-color
+// — padding a colored string counts the ANSI escape bytes, and every
+// column after it collapses). The width is the column's own; the
+// color is the row's.
+func padded(c *color.Color, width int, fragment string) string {
+	return c.Sprint(fmt.Sprintf("%-*s", width, fragment))
+}
+
 // fieldRow renders one field-block row: the key padded to 8, then
 // dimmed (pad-then-color), a space, and the value as given — a state
 // word colored by what it names, or a plain fragment. Which rows a
 // block carries and what they say is the caller's rendering decision
 // (ADR-0001); the shape and the coloring live here.
 func fieldRow(key, value string) string {
-	return fmt.Sprintf("%s %s", dim.Sprint(fmt.Sprintf("%-8s", key)), value)
+	return padded(dim, 8, key) + " " + value
 }
 
 // fieldState colors the field block's state word by what it names
@@ -67,20 +76,32 @@ func dimNote(fragment string) string {
 	return dim.Sprint(fragment)
 }
 
-// verbRow renders one in-flight row of the verb column: the verb padded
-// to 10, then dimmed (pad-then-color), a space, and the detail as
-// given. The ask is still running, so the verb is dim; which verb a
+// verbRow renders one in-flight row of the verb column: the verb
+// padded to 10, then dimmed (pad-then-color), a space, and the detail
+// as given. The ask is still running, so the verb is dim; which verb a
 // path speaks and what its detail says is the caller's wording
 // (ADR-0001); the column, the padding and the dimming live here.
 func verbRow(verb, detail string) string {
-	return fmt.Sprintf("%s %s", dim.Sprint(fmt.Sprintf("%-10s", verb)), detail)
+	return padded(dim, 10, verb) + " " + detail
 }
 
 // eventRow renders the verb column's landed outcome: the same
 // pad-then-color shape, the verb bold because the thing the path was
 // doing is done.
 func eventRow(verb, detail string) string {
-	return fmt.Sprintf("%s %s", bold.Sprint(fmt.Sprintf("%-10s", verb)), detail)
+	return padded(bold, 10, verb) + " " + detail
+}
+
+// asideSep is the aside's one separator — the " · " between an
+// outcome and its dim tail, and between the fragments of one aside
+// (joinAsides). The outcome row made it the house style; it is
+// spelled once here, not assembled at the call sites.
+const asideSep = " · "
+
+// joinAsides joins one aside's fragments with the aside separator.
+// The words are the caller's; the join is the style's (ADR-0006).
+func joinAsides(parts ...string) string {
+	return strings.Join(parts, asideSep)
 }
 
 // outcomeRow renders a landed outcome whose detail is an aside, not
@@ -93,7 +114,7 @@ func outcomeRow(outcome, detail string) string {
 	if detail == "" {
 		return bold.Sprint(outcome)
 	}
-	return bold.Sprint(outcome) + dim.Sprint(" · "+detail)
+	return bold.Sprint(outcome) + dim.Sprint(asideSep+detail)
 }
 
 // stateWord colors a ruled-table row's state word by what it names
@@ -111,7 +132,7 @@ func stateWord(word string) string {
 	case "unanswerable":
 		c = dim
 	}
-	return c.Sprint(fmt.Sprintf("%-16s", word))
+	return padded(c, 16, word)
 }
 
 // The ruled table (zert ls and the quota listing): dim header, a dim
@@ -145,18 +166,17 @@ func tableRow(id string, live bool, state string, creating bool) string {
 // connection, the obsolete flag), and the detail says the rest. No
 // shout prefix; the column carries the kind (prototype d38d581).
 func warningRow(verb, detail string) string {
-	return fmt.Sprintf("%s %s", yellow.Sprint(fmt.Sprintf("%-10s", verb)), detail)
+	return padded(yellow, 10, verb) + " " + detail
 }
 
 // couplet renders the refusal shape: the red bold fact, then the way
 // forward dimmed and indented two spaces on the line below — the
-// indent joins the way before the coloring, like fieldRow's padding.
-// A refusal that names no way forward renders the fact line alone.
+// layout lives once in wording.go's coupletLayout, shared with the
+// plain error message, and the indent joins the way before the
+// coloring, like fieldRow's padding. A refusal that names no way
+// forward renders the fact line alone.
 func couplet(fact, wayForward string) string {
-	if wayForward == "" {
-		return redBold.Sprint(fact)
-	}
-	return redBold.Sprint(fact) + "\n" + dim.Sprint("  "+wayForward)
+	return coupletLayout(fact, wayForward, redBold.Sprint, dim.Sprint)
 }
 
 // usageRow renders one line of the usage block inverted: a command

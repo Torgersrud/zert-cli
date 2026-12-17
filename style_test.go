@@ -408,6 +408,21 @@ func TestNoCallSiteColorsItsOwnString(t *testing.T) {
 	}
 }
 
+// TestJoinAsidesJoinsWithTheOutcomeRowsSeparator freezes the aside
+// separator's bytes at its one home: the join the call sites compose
+// with and the outcome row's dim tail are the same " · " (asideSep,
+// style.go) — a second spelling of the separator is the drift this
+// pin exists to kill.
+func TestJoinAsidesJoinsWithTheOutcomeRowsSeparator(t *testing.T) {
+	if got, want := joinAsides("logged in", "bob@example.com"), "logged in · bob@example.com"; got != want {
+		t.Fatalf("joinAsides = %q, want %q", got, want)
+	}
+	withNoColor(t, true)
+	if got, want := outcomeRow("logged in", "bob@example.com"), "logged in · bob@example.com"; got != want {
+		t.Fatalf("the outcome row joins with the same separator, got %q, want %q", got, want)
+	}
+}
+
 // TestCoupletWithoutAWayForwardIsTheFactAlone: a refusal that names no
 // way forward renders one line — no empty dim line follows the fact.
 func TestCoupletWithoutAWayForwardIsTheFactAlone(t *testing.T) {

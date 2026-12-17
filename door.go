@@ -217,7 +217,7 @@ func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 		// the exit without printing the fact a second time.
 		fact := detail(data)
 		fmt.Fprintln(refusal, couplet(fact,
-			"zert ls lists your VMs · zert kill <id> (or zert kill all) frees a slot"))
+			joinAsides("zert ls lists your VMs", "zert kill <id> (or zert kill all) frees a slot")))
 		fmt.Fprintln(refusal, dimNote("your VMs:"))
 		if rows, err := listVMs(a); err == nil {
 			printVMs(refusal, rows)

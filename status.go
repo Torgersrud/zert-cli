@@ -34,10 +34,13 @@ func cmdStatus([]string) error {
 	switch {
 	case r.Creating:
 		fmt.Println("your machine is being created — give it a moment, then ask again")
-	case r.Live:
-		fmt.Printf("your machine is running — %s left before it goes to sleep\n", durationLeft(r))
+	// Asleep is asked before Live because a sleeper is Live too — Live
+	// includes Asleep — and a sleeper carries no clock, so the Live
+	// branch would tell it running with a negative time left
 	case r.Asleep:
 		fmt.Println("your machine is asleep — connect to it and it wakes up, just as you left it")
+	case r.Live:
+		fmt.Printf("your machine is running — %s left before it goes to sleep\n", durationLeft(r))
 	default:
 		// a state word this build has never seen: no crash, no guess —
 		// the machine exists, and `zert ls` shows the server's raw answer

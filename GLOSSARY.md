@@ -1,87 +1,97 @@
 # zert CLI
 
 The customer-facing command line for the zert hosted-VM product. This
-glossary holds the settled words of this repo; the product vocabulary of
-record is `~/dev/GLOSSARY.md` and wins on any conflict.
+glossary holds the settled words of this repo — domain words only, no
+implementation detail: the *why* lives in `docs/adr/`, not here. The
+product vocabulary of record is `~/dev/GLOSSARY.md` and wins on any
+conflict. The entries sit in two sections: **borrowed words**, the
+record's terms restated thin with only the CLI's own fact added, and
+**the CLI's own words**, which the record does not define.
 
-## Language
+## Borrowed words
 
-**Entry**:
-Entering a VM — opening a connection to it (`zert vm`, `zert <path>`, the
-stable name). The act; ssh is only the mechanism.
-_Avoid_: ssh in, reconnect, login (the act is entering, not authenticating)
+**VM**:
+The record's word for the one Linux machine a Customer launches and
+shells into. Say VM everywhere — CLI, docs, prose.
+_Avoid_: sandbox, instance, container
 
-**Attach**:
-Opening a connection to a running VM — back into the same shell, running
-programs and scrollback included. What you're attached to is kept alive.
-The CLI has no attach command: the word names the act, and `zert vm`,
-`zert <path>` and the stable name are how the Customer makes one.
-_Avoid_: reconnect (the VM never left, so nothing is being re-), "ssh in"
-(that's the mechanism, not the act)
+**Asleep**:
+The record's word for the state of a VM whose memory and disk the
+platform holds while its machine is gone: no clock running, nothing
+executing, the same VM under the same name when woken. A state, not a
+failure — it is neither gone nor unreachable. The CLI's own fact: an
+Asleep machine is still the Customer's one machine — the listing shows
+it as itself, never as no machines.
+_Avoid_: paused, stopped, hibernated, suspended, killed
+
+**Sleep**:
+The record's word for putting a running VM to Asleep. The CLI's own
+fact: it happens on its own when a detached VM's Lease lapses — the
+normal lifecycle, and no CLI wording speaks of a VM ending for it.
+_Avoid_: pause, suspend, hibernate
+
+**Wake**:
+The record's word for bringing an Asleep VM back with its Lease
+granted — reaching the machine, restoring its memory, and granting the
+Lease as one step. The CLI's own fact: the Wake is inside Entry — no
+CLI surface asks for one by name.
+_Avoid_: resume, restart
+
+**Lease**:
+The record's word for the deadline a VM carries: granted at birth,
+renewed while a Customer is attached, left to lapse when detached —
+and its expiry puts the VM to Sleep, never ends it. The CLI's own
+fact: `zert kill` is the one command the Customer has that ends a VM.
+_Avoid_: TTL, timeout, VM lifetime, grace period
+
+**Live**:
+The record's word for the one answer to whether a VM counts: running
+with time left on its Lease, or Asleep — the platform holds a sleeper,
+so a sleeper is still that Customer's one machine. The CLI's own fact:
+Live means running-or-Asleep everywhere, and the awake half is said as
+*running*.
+_Avoid_: healthy, active, running as if it were the whole of Live
+
+**gone**:
+The record's word for the machine ended — `zert kill`, an operator's
+Retire, platform loss — and its only sense here. The CLI's own fact:
+gone is said of machines only; no listing row is ever dead — a row
+whose lease the clock shows run out usually names a machine Asleep for
+real.
+_Avoid_: dead (for a row or a VM), expired as if it ended the machine
 
 **Ensure**:
-The door's one answer to "give me my machine" (`POST /v1/vm`): a live machine
-is answered as it is, an Asleep one is woken, and only a customer with nothing
-gets one placed. Asking twice is the same question and answers the same
+The record's word for asking the door for your machine and getting it,
+whichever state you were in: a running one comes back as it stands, an
+Asleep one comes back woken, and having none gets you a new one — one
+ask, not three, and the only way the platform places a VM. The CLI's
+own fact: asking twice is the same question and answers the same
 machine — which is what makes the CLI's one `502` retry safe.
-_Avoid_: create for the ask (a create is only one of ensure's three outcomes)
+_Avoid_: create, launch, resume, "get or create"
 
-**Door module**:
-The one in-process module below the command runners that owns the CLI's
-whole conversation with the door (ADR-0001): the ensure ask and its one
-safe `502` retry, the listing pre-check that decides the outcome, the one
-wording per outcome, the quota story, and the which-row policy. Its
-interface is the two asks below; every path that needs the machine —
-`zert vm`, `zert <path>`, `zert extract`, the stable name, `zert status` —
-asks it. The caller decides whether and where to render: the stable name
-renders nothing.
-_Avoid_: per-path listing pre-checks and wake-or-create helpers — a
-caller that words the outcome from its own listing is the drift the
-module retired
+**Attach**:
+The record's word for opening a connection to a running VM — back into
+the same shell, running programs and scrollback included. The CLI's
+own fact: the CLI never renders the word; it names the connection half
+of Entry.
+_Avoid_: reconnect, "ssh in"
 
-**The machine ask**:
-"Give me my machine" — the door module's first ask: one ensure ask,
-answered with the machine plus which of the three outcomes happened —
-**answered as-is** (a running machine handed back), **woken** (an Asleep
-one woken), **placed** (nothing answerable, so one placed). The 201
-response carries no outcome word, so the module derives the answer by
-comparing the machine id the ask itself answered against the listing
-snapshot it takes before the ask — never a caller's guess, and never the
-snapshot's alone: a snapshot that went stale loses to the ask. Dead rows
-answer nothing, so an id no answerable row names is told creating,
-matching what the ask then did.
-_Avoid_: found / waking / creating spelled by a caller from a listing —
-one wording per outcome, derived once inside the module
+## The CLI's own words
 
-**The which-row ask**:
-"Which row is my machine" — the door module's second ask, answered typed
-from its own listing snapshot: the machine (a single row whatever state
-word it carries, or the one answerable row among several), **none**,
-**dead rows** (several rows with nothing answerable — the Customer has
-no machine to choose wrong, so paths that act read it as none and let
-the ask place), or a several-machine anomaly. No path reads a listing
-row past that answer.
-_Avoid_: rows-first picks — `rows[0]` acting for the Customer's machine
-is the bug the typed answer retires
-
-**The several-row anomaly**:
-The which-row ask's typed refusal to name a machine: under the one-machine
-law — one Customer, one machine, true by construction, the vocabulary of
-record's Ensure — a listing that names several machines the door could
-answer is a server-side anomaly, admitted never guessed. Status admits
-it and points at `zert ls`; every path that would act on a row refuses —
-the copy arms refuse before any bytes move. Several rows with nothing
-answerable are not this anomaly: dead rows are no machines, so status
-still admits the listing but the paths that act read the answer as none
-and place.
-_Avoid_: resolving it client-side, acting on the first row, "several
-machines" as if the Customer had several
+**Entry**:
+The customer's one act: the Ensure ask answers — a running machine as
+it stands, an Asleep one woken, none placed — and then you attach. The
+Wake is inside Entry; Attach, the record's word, names its connection
+half. `zert vm`, `zert <path>` and the stable name are how the
+Customer makes one.
+_Avoid_: ssh in, reconnect, login (the act is entering, not
+authenticating)
 
 **Stable name**:
-The one word an ssh configuration can carry forever: `zert tunnel me`, the
-hidden command's sentinel. Every connection through it resolves, from the
-caller's credentials, to that customer's one machine — one ensure ask, then
-the relay dials the concrete id that ask answered, so the id exists only
-inside that ask and the tunnel URL and nothing the Customer types, sees or
-configures ever carries one.
+The one word an ssh configuration can carry forever: `zert tunnel me`,
+the hidden command's sentinel. Every connection through it resolves,
+from the caller's credentials, to that customer's one machine — one
+ensure ask, then the relay dials the concrete id that ask answered, so
+the id exists only inside that ask and the tunnel URL and nothing the
+Customer types, sees or configures ever carries one.
 _Avoid_: hostname router, alias

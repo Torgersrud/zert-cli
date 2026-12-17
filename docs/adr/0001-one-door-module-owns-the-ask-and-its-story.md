@@ -9,11 +9,14 @@ different pre-check (`wakeOrCreate`) with its own no-live wording; the
 stable name asked ensure silently; `zert status` folded its own answerable
 predicate over the rows; and the copy arms picked the first Live row with
 `pickLiveVM` — so a several-live listing silently streamed to whichever
-row sorted first, and an expired row was told "found" until fe9fd0e fixed
-the wording predicate on the two paths that had it. The history is the
+row sorted first, and a clock-expired row — under the sleep model
+usually a machine **Asleep** for real, its row unsettled — was told
+"found" until fe9fd0e fixed the wording predicate on the two paths
+that had it. The history is the
 motivation, and it is uniform: every recent repair in this area fixed
 wording or predicate drift between paths — fe9fd0e (entry and copy-in
-learned that dead rows answer nothing), 3ed9a4b (the tunnel's close table
+learned that unanswerable rows — rows that name no machine the door
+can answer — answer nothing), 3ed9a4b (the tunnel's close table
 claimed every 4403 was a stranger's id when a sleeping machine the
 Customer owns answers the same bare code), d4db8cf (status read `rows[0]`),
 ccca0ea (the readme's name-one rule said "several" where the code demanded
@@ -30,7 +33,7 @@ command runners — and the callers keep only the rendering decision.** The
 module's interface is two asks: "give me my machine" (`askMachine`),
 answered with the machine plus a typed outcome — **answered as-is**,
 **woken** or **placed** — and "which row is my machine" (`askWhichRow`),
-answered with the machine, **none**, **dead rows**, or a typed
+answered with the machine, **none**, **unanswerable rows**, or a typed
 **several-machine ambiguity**.
 Behind that interface live the ensure wire ask with its one safe `502`
 retry (refusals are answers, never retried — ensure's idempotency is what
@@ -86,18 +89,18 @@ precede the ask and stay true.
 ## Consequences
 
 - The next sleep-model change lands in `door.go` and its tests. The
-  outcome for each starting state — live, asleep, none, expired-only,
-  several — is pinned once at the ask's own interface, against the
-  existing door fake; each command suite pins only its rendering
-  end-to-end.
+  outcome for each starting state — running, asleep, none,
+  unanswerable-only, several — is pinned once at the ask's own
+  interface, against the existing door fake; each command suite pins
+  only its rendering end-to-end.
 - The several-machine anomaly is pinned once at the door (the typed
   answer) and once per caller for its rendering only: status admits it
   (`errUnusualListing`), the copy arms refuse
   (`errSeveralMachinesNoCopy`). The typed ambiguity means two or more
-  answerable rows — several dead rows answer `doorRowDead` instead: the
-  Customer has no machine to choose wrong, so the copy arms read it as
-  none and the ask places, while status, which only reads, admits the
-  listing as unusual exactly as before.
+  answerable rows — several unanswerable rows answer `doorRowDead`
+  instead: the Customer has no machine to choose wrong, so the copy
+  arms read it as none and the ask places, while status, which only
+  reads, admits the listing as unusual exactly as before.
 - Every path asks the door: `zert vm`, `zert <path>`, `zert extract` and
   the stable name through the machine ask — the copy arms ask it when the
   row answer is none or not running — and `zert status` and the copy

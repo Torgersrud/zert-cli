@@ -148,9 +148,8 @@ func askOutcome(rows []vmRow, id string) doorOutcome {
 // a server-side anomaly to admit, never rows[0] to act on — or
 // unanswerable rows, several rows with nothing answerable: the Customer
 // has no machine the door could answer, let alone several, so this
-// answer is none's equal on every path that acts (the copy arms let the
-// ask place) while status, which only reads, admits the listing as
-// unusual.
+// answer reads as none on every path that acts (ADR-0001) while
+// status, which only reads, admits the listing as unusual.
 // The ask renders nothing and costs no ensure ask: the callers that
 // need a machine whatever it takes ask askMachine, and the ones that
 // read this answer — status, the copy arms — decide what it means on
@@ -239,10 +238,9 @@ const (
 	doorRowSeveral
 
 	// doorRowUnanswerable: several rows, none of which answers — a
-	// listing that names rows but no machine the door can answer. The
-	// Customer has no machine to choose wrong, so the paths that act
-	// read this as none (the machine ask places); status, which only
-	// reads, admits the listing as unusual.
+	// listing that names rows but no machine the door can answer.
+	// Reads as none on the paths that act — see ADR-0001; status,
+	// which only reads, admits the listing as unusual.
 	doorRowUnanswerable
 )
 

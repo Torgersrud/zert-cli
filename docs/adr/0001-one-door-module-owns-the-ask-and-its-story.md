@@ -99,8 +99,9 @@ precede the ask and stay true.
   (`errSeveralMachinesNoCopy`). The typed ambiguity means two or more
   answerable rows — several unanswerable rows answer `doorRowUnanswerable`
   instead: the Customer has no machine to choose wrong, so the copy
-  arms read it as none and the ask places, while status, which only
-  reads, admits the listing as unusual exactly as before.
+  arms read it as none and the ask places, exactly as an empty listing
+  does, while status, which only reads, admits the listing as unusual
+  exactly as before.
 - Every path asks the door: `zert vm`, `zert <path>`, `zert extract` and
   the stable name through the machine ask — the copy arms ask it when the
   row answer is none or not running — and `zert status` and the copy

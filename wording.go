@@ -32,7 +32,7 @@ var (
 	// Customer's, and `zert ls` is where the server's raw answer shows.
 	// Status admits both readings; every path that would act on a row
 	// refuses on the several machines (errSeveralMachinesNoCopy) and
-	// places past the unanswerable rows, which are no machines at all.
+	// places past the unanswerable rows, which read as none (ADR-0001).
 	errUnusualListing = errors.New("your machine listing is unusual — `zert ls` shows what the server says")
 
 	// errSeveralMachinesNoCopy is the copy arms' several-machine
@@ -41,9 +41,8 @@ var (
 	// when several machines answer, the copy refuses — admits the
 	// anomaly, names the refusal, and points at the listing — instead
 	// of streaming to whichever row sorted first. Several rows with
-	// nothing answerable never reach this wording: unanswerable rows
-	// are no machines, and the copy proceeds to the ask exactly as an
-	// empty listing does. Status admits the same anomaly without
+	// nothing answerable never reach this wording: they read as none —
+	// see ADR-0001. Status admits the same anomaly without
 	// refusing, because it acts on no row; the copy arms act, so their
 	// wording names the refusal.
 	errSeveralMachinesNoCopy = errors.New("several machines are listed — refusing to copy to or from one you did not choose; `zert ls` shows what the server says")

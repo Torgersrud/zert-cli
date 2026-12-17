@@ -529,6 +529,12 @@ func TestEnsureQuota409ShowsList(t *testing.T) {
 	if !strings.Contains(story, "your VMs:") || !strings.Contains(story, "LIVE") {
 		t.Fatalf("the listing must render to the caller's writer, got %q", story)
 	}
+	if strings.Contains(story, "hint:") {
+		t.Fatalf("the way forward is the couplet's dim line, not a hint: prefix, got %q", story)
+	}
+	if !strings.Contains(story, "\n  zert ls lists your VMs") {
+		t.Fatalf("the way forward must be the couplet's indented second line, got %q", story)
+	}
 	if strings.Contains(story, "attach") {
 		t.Fatalf("quota-409 hint must not teach the removed attach command, got %q", story)
 	}

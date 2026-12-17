@@ -46,7 +46,7 @@ func resolveCopyTarget(stderr io.Writer) (creds *Credentials, vm *vmRow, created
 	if err := ensurePubkey(a, me, stderr); err != nil {
 		return nil, nil, false, err
 	}
-	if which == doorRowMachine && row.Live {
+	if which == doorRowMachine && rowIsRunning(*row) {
 		return creds, row, false, nil
 	}
 	// no row was named, or the one named is not a machine running yet:

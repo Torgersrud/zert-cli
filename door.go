@@ -183,15 +183,22 @@ func askWhichRow(a api) (doorRowAnswer, *vmRow, error) {
 // one walk below — a sleep-model change edits a predicate here, never
 // a loop somewhere else.
 var (
-	// rowIsLive: a machine already running.
+	// rowIsLive: the record's Live — the row counts: running or Asleep.
+	// A sleeper is live with no clock, so Live alone never means running.
 	rowIsLive = func(r vmRow) bool { return r.Live }
 
 	// rowIsAsleep: a sleeper.
 	rowIsAsleep = func(r vmRow) bool { return r.Asleep }
 
+	// rowIsRunning: the awake half of Live — a machine running now. The
+	// paths that dial a row the listing named ask this, never Live
+	// alone, so a sleeper reaches the ask that wakes it instead of a
+	// connection to a machine that is not there.
+	rowIsRunning = func(r vmRow) bool { return r.Live && !r.Asleep }
+
 	// rowIsAnswerable: a machine the door can answer — running, asleep,
-	// or being made. Expired rows and state words this build has never
-	// seen are dead rows: they answer nothing.
+	// or being made. Clock-run-out rows and state words this build has
+	// never seen answer nothing.
 	rowIsAnswerable = func(r vmRow) bool {
 		return rowIsLive(r) || rowIsAsleep(r) || r.Creating
 	}

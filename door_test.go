@@ -570,3 +570,32 @@ func TestEnsureQuota409ShowsList(t *testing.T) {
 		t.Fatalf("a 409 refusal must not be retried, got %d asks", asks)
 	}
 }
+
+// TestQuotaListingNeverCallsARowExpired pins the shared listing wording
+// the quota refusal renders: a clock-run-out row answers nothing —
+// usually a machine Asleep for real that the door has not settled — so
+// the label names the row's answer, never "expired", a word that speaks
+// a machine's end where the row speaks only its own clock.
+func TestQuotaListingNeverCallsARowExpired(t *testing.T) {
+	fs := newFakeServer(t)
+	fs.expired = []string{"vmA", "vmB"}
+	fs.create = func(w http.ResponseWriter, _ int) {
+		http.Error(w, `{"detail":"quota reached (2 live VMs)"}`, 409)
+	}
+
+	var stderr bytes.Buffer
+	_, _, err := askMachine(api{host: fs.URL}, &stderr, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "quota reached") {
+		t.Fatalf("want quota-reached error, got %v", err)
+	}
+	story := stderr.String()
+	if !strings.Contains(story, "your VMs:") || !strings.Contains(story, "vmA") {
+		t.Fatalf("the refusal must render the listing that names the machines, got %q", story)
+	}
+	if strings.Contains(story, "expired") {
+		t.Fatalf("a clock-run-out row is never called expired on the quota path, got %q", story)
+	}
+	if !strings.Contains(story, "unanswerable") {
+		t.Fatalf("the listing must name the clock-run-out row's answer, got %q", story)
+	}
+}

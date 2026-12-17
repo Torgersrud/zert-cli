@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/fatih/color"
 )
@@ -59,6 +60,49 @@ func eventRow(verb, detail string) string {
 // d38d581).
 func outcomeRow(outcome, detail string) string {
 	return bold.Sprint(outcome) + dim.Sprint(" · "+detail)
+}
+
+// stateWord colors a ruled-table row's state word by what it names
+// (prototype d38d581): a machine with clock left is green, one asleep
+// or being made cyan, a row that answers nothing dim. The word is
+// padded to its column width before the coloring — pad-then-color.
+// Which word a row carries is expiryLabel's law (ADR-0004: the word
+// names the row's answer, never a machine's end); the color that word
+// wears is the table's.
+func stateWord(word string) string {
+	c := green
+	switch word {
+	case "asleep", "creating":
+		c = cyan
+	case "unanswerable":
+		c = dim
+	}
+	return c.Sprint(fmt.Sprintf("%-16s", word))
+}
+
+// The ruled table (zert ls and the quota listing): dim header, a dim
+// rule under it, one row per machine. The column widths are the
+// table's own; the words in the cells are the listing's vocabulary,
+// the state word's law included (ADR-0004).
+
+// tableHeader renders the ruled table's dim header, every column
+// padded to its width before the dimming (pad-then-color).
+func tableHeader() string {
+	return dim.Sprint(fmt.Sprintf("%-10s  %-6s  %-16s  %s", "ID", "LIVE", "EXPIRES", "CREATING"))
+}
+
+// tableRule renders the dim rule under the header: one ─ run per
+// column, the header's own widths.
+func tableRule() string {
+	return dim.Sprint(strings.Repeat("─", 10) + "  " + strings.Repeat("─", 6) + "  " +
+		strings.Repeat("─", 16) + "  " + strings.Repeat("─", 8))
+}
+
+// tableRow renders one ruled-table row: the raw id, the Live flag, the
+// state word colored by what it names, the creating flag — every
+// column padded as a bare string before any coloring (pad-then-color).
+func tableRow(id string, live bool, state string, creating bool) string {
+	return fmt.Sprintf("%-10s  %-6v  %s  %v", id, live, stateWord(state), creating)
 }
 
 // couplet renders the refusal shape: the red bold fact, then the way

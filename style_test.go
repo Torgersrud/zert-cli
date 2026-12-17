@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -172,6 +173,89 @@ func TestCoupletPlainFallbackIsTheSameFragments(t *testing.T) {
 	}
 	if got, want := plain, "session expired\n  run `zert login`"; got != want {
 		t.Fatalf("plain couplet = %q, want %q", got, want)
+	}
+}
+
+// TestStateWordColorsByWhatItNames pins the ruled table's state-word
+// mapping (prototype d38d581): a machine with clock left is green, one
+// asleep or being made cyan, a row that answers nothing dim — the word
+// names the row's answer, never a machine's end (ADR-0004). The word is
+// padded to its column width before the coloring — pad-then-color.
+func TestStateWordColorsByWhatItNames(t *testing.T) {
+	withNoColor(t, false)
+	for _, tc := range []struct {
+		word string
+		open string // the escape the word's color opens with
+	}{
+		{"asleep", "\x1b[36m"},
+		{"creating", "\x1b[36m"},
+		{"unanswerable", "\x1b[2m"},
+		{"4h0m0s left", "\x1b[32m"},
+	} {
+		got := stateWord(tc.word)
+		if !strings.HasPrefix(got, tc.open) {
+			t.Fatalf("the state word %q must open with %q, got %q", tc.word, tc.open, got)
+		}
+		if stripped, want := ansiRE.ReplaceAllString(got, ""), fmt.Sprintf("%-16s", tc.word); stripped != want {
+			t.Fatalf("the state word %q is padded to its column before the coloring, stripped %q, want %q", tc.word, stripped, want)
+		}
+	}
+}
+
+// TestTableHeaderAndRuleAreDim pins the ruled table's furniture: the
+// header and the rule line under it are dim, every column padded to
+// its width before the dimming (pad-then-color) — one ─ run per
+// column, the header's own widths (prototype d38d581).
+func TestTableHeaderAndRuleAreDim(t *testing.T) {
+	withNoColor(t, false)
+	header, rule := tableHeader(), tableRule()
+	if !strings.HasPrefix(header, "\x1b[2m") {
+		t.Fatalf("the header is dim, got %q", header)
+	}
+	if !strings.HasPrefix(rule, "\x1b[2m") {
+		t.Fatalf("the rule is dim, got %q", rule)
+	}
+	if got, want := ansiRE.ReplaceAllString(header, ""), "ID          LIVE    EXPIRES           CREATING"; got != want {
+		t.Fatalf("header stripped of attributes = %q, want %q", got, want)
+	}
+	if got, want := ansiRE.ReplaceAllString(rule, ""),
+		"──────────  ──────  ────────────────  ────────"; got != want {
+		t.Fatalf("rule stripped of attributes = %q, want %q", got, want)
+	}
+}
+
+// TestTableRowPadsThenColors pins the ruled table's load-bearing rule:
+// every column is padded as a bare string before any coloring — the
+// state word reaches its color already padded, so the flags after it
+// stay aligned. Padding a colored string counts the ANSI escape bytes,
+// and every column after it collapses.
+func TestTableRowPadsThenColors(t *testing.T) {
+	withNoColor(t, false)
+	colored := tableRow("vm1", true, "asleep", false)
+	if !strings.Contains(colored, "\x1b[") {
+		t.Fatalf("color must be on for the pad-then-color pin, got %q", colored)
+	}
+	if got, want := ansiRE.ReplaceAllString(colored, ""), "vm1         true    asleep            false"; got != want {
+		t.Fatalf("colored row stripped of attributes = %q, want %q — the padding must not count ANSI bytes", got, want)
+	}
+}
+
+// TestTablePlainFallbackIsTheSameFragments pins the table's share of
+// the TTY/plain rule: NoColor turns Sprint into a pass-through, so a
+// pipe prints the identical fragment bytes — one wording everywhere,
+// no second rendering and no mode-dependent wording.
+func TestTablePlainFallbackIsTheSameFragments(t *testing.T) {
+	withNoColor(t, false)
+	colored := []string{tableHeader(), tableRule(), tableRow("vm1", true, "asleep", false)}
+	withNoColor(t, true)
+	plain := []string{tableHeader(), tableRule(), tableRow("vm1", true, "asleep", false)}
+	for i := range colored {
+		if got, want := ansiRE.ReplaceAllString(colored[i], ""), plain[i]; got != want {
+			t.Fatalf("the pipe must print the TTY's fragments: stripped %q, plain %q", got, want)
+		}
+	}
+	if got, want := plain[2], "vm1         true    asleep            false"; got != want {
+		t.Fatalf("plain table row = %q, want %q", got, want)
 	}
 }
 

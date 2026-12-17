@@ -3,31 +3,88 @@ package main
 import "errors"
 
 // The cross-command wordings: every customer-facing truth two paths
-// share is spelled once here, as a constructor — see ADR-0001.
+// share is spelled once here, as a refusal — the fact the Customer
+// hit plus the way forward past it, the two fragments the couplet
+// renders as two lines (style.go). See ADR-0001.
+
+// The shared way-back fragments, spelled once each — a second spelling
+// is a wording drift waiting to happen (one wording per truth).
+const (
+	// runLogin is the way back into every session truth — the expired
+	// one and the never-happened one.
+	runLogin = "run `zert login`"
+
+	// lsShows is the way forward every listing anomaly points at: the
+	// technical listing reports what the server says, and no command
+	// guesses past it.
+	lsShows = "`zert ls` shows what the server says"
+)
+
+// refusal is the wording shape: the fact, then the way forward. Its
+// Error is the plain form — the identical fragments a pipe prints —
+// so an error's message and its rendering can never drift apart.
+type refusal struct {
+	fact string
+	way  string
+}
+
+func (r *refusal) Error() string {
+	if r.way == "" {
+		return r.fact
+	}
+	return r.fact + "\n  " + r.way
+}
 
 var (
 	// errSessionExpired is the 401 truth: the session is gone and
 	// `zert login` is the way back. The API's HTTP 401 mapping and the
 	// tunnel's 4401 close code are the same rule on two wires.
-	errSessionExpired = errors.New("session expired — run `zert login`")
+	errSessionExpired = &refusal{fact: "session expired", way: runLogin}
 
 	// errVMGone is the gone-machine truth: the machine is ended — which
-	// no lease lapse ever does (ADR-0004) — and `zert vm`, whose one ask
-	// places a new one, is the way back.
-	errVMGone = errors.New("your vm is gone — `zert vm` places a new one")
+	// no lease lapse ever does (ADR-0004) — and `zert vm`, whose one
+	// ask places a new one, is the way back.
+	errVMGone = &refusal{fact: "your VM is gone", way: "`zert vm` places a new one"}
 
 	// errInvalidVMID is the id guard kill and tunnel share: a word that
 	// is neither the stable name nor a valid id is refused before any
 	// ask is made.
-	errInvalidVMID = errors.New("invalid vm id")
+	errInvalidVMID = &refusal{fact: "invalid VM id"}
 
 	// errUnusualListing is the several-row truth: a listing this command
 	// cannot answer is a server-side anomaly, admitted and pointed at
 	// `zert ls`, never guessed from — see ADR-0001.
-	errUnusualListing = errors.New("your machine listing is unusual — `zert ls` shows what the server says")
+	errUnusualListing = &refusal{fact: "your machine listing is unusual", way: lsShows}
 
 	// errSeveralMachinesNoCopy is the copy arms' several-machine
-	// refusal: a file must never land on or leave a machine the Customer
-	// did not choose — see ADR-0001.
-	errSeveralMachinesNoCopy = errors.New("several machines are listed — refusing to copy to or from one you did not choose; `zert ls` shows what the server says")
+	// refusal: a file must never land on or leave a machine the
+	// Customer did not choose — see ADR-0001.
+	errSeveralMachinesNoCopy = &refusal{
+		fact: "several machines are listed — refusing to copy to or from one you did not choose",
+		way:  lsShows,
+	}
+
+	// errNotLoggedIn is the no-credentials truth: nothing is stored
+	// yet, and `zert login` is the way in. requireLogin prints and
+	// exits on it (the error funnel is unreachable there); the tunnel's
+	// own target resolution returns it.
+	errNotLoggedIn = &refusal{fact: "not logged in", way: runLogin}
 )
+
+// coupletFragments splits any error into the couplet's two lines: a
+// refusal carries its own fact and way forward; any other error is a
+// fact alone.
+func coupletFragments(err error) (fact, way string) {
+	var r *refusal
+	if errors.As(err, &r) {
+		return r.fact, r.way
+	}
+	return err.Error(), ""
+}
+
+// errCouplet renders any error in the refusal shape — the one funnel
+// every error path and refusal stream renders through.
+func errCouplet(err error) string {
+	fact, way := coupletFragments(err)
+	return couplet(fact, way)
+}

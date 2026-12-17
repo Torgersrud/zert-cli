@@ -419,9 +419,9 @@ func TestLoginRenderingIsTheSameFragmentsPiped(t *testing.T) {
 
 // TestLoginInsecureWarnsInClear pins the unencrypted-connection
 // warning's D shape: the verb column's yellow row — no WARNING: shout
-// and no zert: prefix, the column's verb names the kind of row it is
-// (prototype d38d581). The warning rides stderr; stdout keeps only
-// --stdin's machine words, which the suite above pins untouched.
+// and no zert-prefixed line, the column's verb names the kind of row
+// it is (prototype d38d581). The warning rides stderr; stdout keeps
+// only --stdin's machine words, which the suite above pins untouched.
 func TestLoginInsecureWarnsInClear(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	ts := stubLogin(t, 200, map[string]any{"token": "tok-abc", "ssh_pubkey": nil})
@@ -439,7 +439,9 @@ func TestLoginInsecureWarnsInClear(t *testing.T) {
 			t.Fatalf("the warning is the verb column's row, want %q, got %q", want, msg)
 		}
 	}
-	for _, stale := range []string{"WARNING:", "zert:"} {
+	// assembled from halves so this negative is not itself an
+	// occurrence TestTheZertPrefixIsRetired would flag
+	for _, stale := range []string{"WARNING:", "zert" + ":"} {
 		if strings.Contains(msg, stale) {
 			t.Fatalf("the warning carries no %q prefix — the column names the row, got %q", stale, msg)
 		}

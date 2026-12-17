@@ -22,8 +22,10 @@ func cmdStatus([]string) error {
 		return nil
 	case doorRowSeveral, doorRowUnanswerable:
 		// a listing anomaly, not a machine state: the several-row
-		// truth speaks its own wording (ADR-0001)
-		fmt.Println(errUnusualListing.Error())
+		// truth speaks its own wording, rendered as the couplet —
+		// status only reads, so this is an answer, not a failure
+		// (ADR-0001)
+		fmt.Println(errCouplet(errUnusualListing))
 		return nil
 	}
 	r := *row
@@ -43,7 +45,7 @@ func cmdStatus([]string) error {
 	default:
 		// a state word this build has never seen: admitted, pointed at `zert ls` (ADR-0001)
 		fmt.Println(fieldRow("state", dim.Sprint("unknown to this zert")))
-		fmt.Println(fieldRow("hint", "`zert ls` shows what the server says"))
+		fmt.Println(fieldRow("hint", lsShows))
 	}
 	return nil
 }

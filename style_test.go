@@ -221,3 +221,52 @@ func TestFieldRowPlainFallbackIsTheSameFragments(t *testing.T) {
 		t.Fatalf("plain row = %q, want %q", got, want)
 	}
 }
+
+// TestCoupletIsRedBoldFactThenDimWayForward pins the refusal shape at
+// the module (the D couplet, prototype d_structure.go:40-46): the fact
+// red and bold on the first line, the way forward dim and indented two
+// spaces on the second — the indent joins the way before the coloring,
+// like fieldRow's padding.
+func TestCoupletIsRedBoldFactThenDimWayForward(t *testing.T) {
+	withNoColor(t, false)
+	got := couplet("session expired", "run `zert login`")
+	lines := strings.Split(got, "\n")
+	if len(lines) != 2 {
+		t.Fatalf("the couplet is two lines, got %q", got)
+	}
+	if !strings.HasPrefix(lines[0], "\x1b[31;1m") {
+		t.Fatalf("the fact is red and bold, got %q", lines[0])
+	}
+	if !strings.HasPrefix(lines[1], "\x1b[2m") {
+		t.Fatalf("the way forward is dim, got %q", lines[1])
+	}
+	if want := "session expired\n  run `zert login`"; ansiRE.ReplaceAllString(got, "") != want {
+		t.Fatalf("stripped couplet must be the two fragments, indented, got %q", got)
+	}
+}
+
+// TestCoupletPlainFallbackIsTheSameFragments pins the couplet's share
+// of the TTY/plain rule: a pipe prints the identical fragment bytes in
+// the identical two-line layout — no second rendering, no mode-
+// dependent wording (ADR-0001's one-wording-per-truth, modes too).
+func TestCoupletPlainFallbackIsTheSameFragments(t *testing.T) {
+	withNoColor(t, false)
+	colored := couplet("session expired", "run `zert login`")
+	withNoColor(t, true)
+	plain := couplet("session expired", "run `zert login`")
+	if got, want := ansiRE.ReplaceAllString(colored, ""), plain; got != want {
+		t.Fatalf("the pipe must print the TTY's fragments: stripped %q, plain %q", got, want)
+	}
+	if got, want := plain, "session expired\n  run `zert login`"; got != want {
+		t.Fatalf("plain couplet = %q, want %q", got, want)
+	}
+}
+
+// TestCoupletWithoutAWayForwardIsTheFactAlone: a refusal that names no
+// way forward renders one line — no empty dim line follows the fact.
+func TestCoupletWithoutAWayForwardIsTheFactAlone(t *testing.T) {
+	withNoColor(t, true)
+	if got, want := couplet("invalid VM id", ""), "invalid VM id"; got != want {
+		t.Fatalf("fact-only couplet = %q, want %q", got, want)
+	}
+}

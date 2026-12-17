@@ -9,13 +9,13 @@ import (
 
 func TestKillRejectsTraversalID(t *testing.T) {
 	// validation runs before requireLogin, so no creds are needed here
-	if err := cmdKill([]string{"../me"}); err == nil || !strings.Contains(err.Error(), "invalid vm id") {
+	if err := cmdKill([]string{"../me"}); err == nil || !strings.Contains(err.Error(), "invalid VM id") {
 		t.Fatalf("want invalid-vm-id error, got %v", err)
 	}
 }
 
 func TestKillMultipleRejectsAnyBadID(t *testing.T) {
-	if err := cmdKill([]string{"vm1", "../me"}); err == nil || !strings.Contains(err.Error(), "invalid vm id") {
+	if err := cmdKill([]string{"vm1", "../me"}); err == nil || !strings.Contains(err.Error(), "invalid VM id") {
 		t.Fatalf("want invalid-vm-id error, got %v", err)
 	}
 }
@@ -144,13 +144,21 @@ func TestKillAllPassesStderr(t *testing.T) {
 	fs.deleteFail = map[string]int{"vm1": 401}
 	fs.mu.Unlock()
 
+	withNoColor(t, false) // the couplet's colors are part of this pin
 	var buf strings.Builder
 	err := killIDs(api{host: fs.URL}, &buf, []string{"vm1"})
 	if err == nil {
 		t.Fatal("want error from failing kill")
 	}
-	if !strings.Contains(buf.String(), "session expired") {
-		t.Fatalf("want mapped 401 message on stderr, got %q", buf.String())
+	got := buf.String()
+	if !strings.Contains(got, "session expired") {
+		t.Fatalf("want mapped 401 message on stderr, got %q", got)
+	}
+	if !strings.Contains(got, "\x1b[31;1mkill vm1 failed: session expired") {
+		t.Fatalf("the per-id failure is the couplet: the fact red and bold, got %q", got)
+	}
+	if !strings.Contains(got, "\x1b[2m  run `zert login`") {
+		t.Fatalf("the refusal's way forward must ride the couplet's dim line, got %q", got)
 	}
 }
 

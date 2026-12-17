@@ -131,6 +131,9 @@ func TestStatusSeveralRowsAdmitsUnusual(t *testing.T) {
 	if !strings.Contains(out, "zert ls") {
 		t.Fatalf("an unusual listing must point at zert ls, got %q", out)
 	}
+	if !strings.Contains(out, "unusual\n  ") {
+		t.Fatalf("the refusal is the couplet: the fact, then the way forward indented below, got %q", out)
+	}
 	if strings.Contains(out, "running") || strings.Contains(out, "asleep") {
 		t.Fatalf("status must not name a state read off one arbitrary row, got %q", out)
 	}
@@ -216,6 +219,36 @@ func TestStatusFieldBlockIsTheSameFragmentsPiped(t *testing.T) {
 	}
 	if !strings.Contains(colored, "\x1b[") {
 		t.Fatalf("the TTY rendering must carry color, got %q", colored)
+	}
+}
+
+// TestStatusRefusalIsTheCouplet is the refusal's share of the piped-
+// vs-TTY diff: the several-row refusal renders through the couplet —
+// red bold fact, dim indented way — and a pipe prints the identical
+// fragments, no second rendering.
+func TestStatusRefusalIsTheCouplet(t *testing.T) {
+	fs := newFakeServer(t)
+	setupHome(t, fs.URL)
+	fs.mu.Lock()
+	fs.live = []string{"vm1", "vm2"}
+	fs.mu.Unlock()
+
+	run := func() string {
+		return captureStdout(t, func() {
+			if err := cmdStatus(nil); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	withNoColor(t, false)
+	colored := run()
+	withNoColor(t, true)
+	piped := run()
+	if !strings.Contains(colored, "\x1b[31;1m") {
+		t.Fatalf("the refusal's fact must carry the couplet's red, got %q", colored)
+	}
+	if got, want := ansiRE.ReplaceAllString(colored, ""), piped; got != want {
+		t.Fatalf("piped fragments must be the TTY's: stripped %q, piped %q", got, want)
 	}
 }
 

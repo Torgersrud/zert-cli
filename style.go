@@ -22,11 +22,12 @@ import (
 // The D decision's reasoning lives with the fold-in tickets (#40–#44).
 
 var (
-	green  = color.New(color.FgGreen)
-	cyan   = color.New(color.FgCyan)
-	dim    = color.New(color.Faint)
-	bold   = color.New(color.Bold)
-	yellow = color.New(color.FgYellow)
+	green   = color.New(color.FgGreen)
+	cyan    = color.New(color.FgCyan)
+	dim     = color.New(color.Faint)
+	bold    = color.New(color.Bold)
+	yellow  = color.New(color.FgYellow)
+	redBold = color.New(color.FgRed, color.Bold)
 )
 
 // fieldRow renders one field-block row: the key padded to 8, then
@@ -74,6 +75,17 @@ func outcomeRow(outcome, detail string) string {
 // WARNING: prefix; the column carries the kind (prototype d38d581).
 func warningRow(verb, detail string) string {
 	return fmt.Sprintf("%s %s", yellow.Sprint(fmt.Sprintf("%-10s", verb)), detail)
+}
+
+// couplet renders the refusal shape: the red bold fact, then the way
+// forward dimmed and indented two spaces on the line below — the
+// indent joins the way before the coloring, like fieldRow's padding.
+// A refusal that names no way forward renders the fact line alone.
+func couplet(fact, wayForward string) string {
+	if wayForward == "" {
+		return redBold.Sprint(fact)
+	}
+	return redBold.Sprint(fact) + "\n" + dim.Sprint("  "+wayForward)
 }
 
 // usageRow renders one line of the usage block inverted: a command

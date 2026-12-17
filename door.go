@@ -209,13 +209,15 @@ func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 	switch resp.StatusCode {
 	case http.StatusCreated:
 	case http.StatusConflict:
-		fmt.Fprintln(refusal, detail(data))
-		fmt.Fprintln(refusal, "your VMs:")
+		// the quota refusal composes the shapes: the couplet — the
+		// server's detail as the fact, the way forward dim below —
+		// then the dim label on the Customer's listing, then the table
+		fmt.Fprintln(refusal, couplet(detail(data),
+			"zert ls lists your VMs · zert kill <id> (or zert kill all) frees a slot"))
+		fmt.Fprintln(refusal, dim.Sprint("your VMs:"))
 		if rows, err := listVMs(a); err == nil {
 			printVMs(refusal, rows)
 		}
-		fmt.Fprintln(refusal, "hint: zert ls lists your vms; "+
-			"zert kill <id> (or zert kill all) frees a slot")
 		return nil, errors.New("quota reached")
 	default:
 		return nil, mapped(resp, data)
@@ -229,7 +231,7 @@ func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 		return nil, errors.New("malformed ensure response")
 	}
 	if !validSandboxID(out.SandboxID) {
-		return nil, errors.New("malformed server response: invalid vm id")
+		return nil, errors.New("malformed server response: invalid VM id")
 	}
 	// every 201 outcome — created, woken or returned live — hands over a
 	// running machine, so anything else is a door that did not keep the

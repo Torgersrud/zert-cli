@@ -428,8 +428,9 @@ func assertTokenInChildEnvOnly(t *testing.T, logged string) {
 }
 
 // assertNoVMDeleted pins that no ssh path Ends a vm's life: an Entry —
-// entered or copied through — leaves the vm Detached at most, and
-// only `zert kill` or an expired Idle window ends it. why names the path, so
+// entered or copied through — leaves the vm Detached at most, and only
+// `zert kill` ever ends a vm — a lease that lapses puts the machine to
+// sleep. why names the path, so
 // a failure says which one drifted.
 func assertNoVMDeleted(t *testing.T, fs *fakeServer, why string) {
 	t.Helper()

@@ -249,8 +249,9 @@ func uploadRun(arg string, sshArgs []string, stdin io.Reader, stdout, stderr io.
 	}
 	fmt.Fprintf(stderr, "uploaded %s (%s → %s compressed)\n", abs, humanBytes(raw), humanBytes(packed))
 
-	// leaving the entered vm never kills it: only `zert kill` or its expiry
-	// ends a vm — and --keep no longer decides anything either.
+	// leaving the entered vm never ends it: only `zert kill` does — a
+	// lapsed lease puts the machine to sleep — and --keep no longer
+	// decides anything either.
 	if created || len(scan.args) > 0 {
 		fmt.Fprintf(stderr, "entering vm %s …\n", vm.SandboxID)
 		return enterVM(vmLink{creds: creds, vm: vm}, scan, stdin, stdout, stderr)

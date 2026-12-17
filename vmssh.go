@@ -239,8 +239,9 @@ func runWithSignalForwarding(sshCmd *exec.Cmd) error {
 // enterVM opens an interactive ssh session to the vm through the tunnel,
 // forwarding signals, with the guest login living inside the tmux session
 // "zert" so any Detach restores the same shell on the next entry. When the
-// session ends — whatever the reason — the vm keeps running: only `zert
-// kill` or an expired Idle window ever ends it. Only an *interactive*
+// session ends — whatever the reason — the vm keeps running: only
+// `zert kill` ever ends it — a lease left to lapse puts the machine to
+// sleep instead. Only an *interactive*
 // entry wraps: a piped stdin never gets the tmux command or the forced
 // -t, exactly the plain ssh of before the wrap existed. The wrap decision
 // consumes the scanner's answer — scan.remoteCmd is where the one walk

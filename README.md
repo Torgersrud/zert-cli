@@ -5,11 +5,12 @@ Zert-cli is the client for the [zert](https://zert.no) sandbox service. Boot a v
 - One static Go binary.
 - Your SSH key authenticates you to *your* VMs; the session token never
   appears in argv or URLs.
-- Leaving the ssh session never kills the VM. Detaching (`exit`, Ctrl-C,
+- Leaving the ssh session never ends the VM. Detaching (`exit`, Ctrl-C,
   a closed laptop lid, a dead network) drops the connection, and the VM
-  keeps running, Detached. A Detached VM then waits out its Idle window:
-  the 4 hours it gets after its last connection closes. Only `zert kill`,
-  or an expired Idle window, ends a VM.
+  keeps running, Detached. A Detached VM then runs on its lease: the
+  4 hours it gets after its last connection closes. When the lease runs
+  out the VM falls asleep — the same machine, woken by your next
+  connect — so only `zert kill` ends a VM.
 
 ## Install
 
@@ -32,25 +33,26 @@ Prebuilt binaries for every platform are on the
 
 ```sh
 zert login
-zert vm                         # create a VM and ssh into it (leaving never kills it)
+zert vm                         # ssh into your VM (leaving never ends it)
 zert ./myproject                # run a zert vm with your repo
 zert extract ~/report.pdf       # copy a file/dir out of your live vm
 zert status                     # your machine in plain words: running with
                                  # its time left, asleep, or none yet
 zert ls                         # the technical listing: raw ids with state
                                  # words and time left
-zert kill                      # terminate your VM(s) — same as kill all
-zert kill <id>                  # terminate a VM
-zert kill all                   # terminate all your VMs
+zert kill                      # end your VM(s) — same as kill all
+zert kill <id>                  # end a VM
+zert kill all                   # end all your VMs
 zert --version
 ```
 
-`zert ./myproject` starts a VM if none is live and drops you into an ssh
-session afterwards; when you leave, that VM keeps running. If one is
-already live it just copies into it.
+`zert ./myproject` copies your project into your VM and drops you into
+an ssh session afterwards: one is placed if you have none, a sleeping
+one is woken, and a running one is used as it stands. When you leave,
+the VM keeps running.
 
 `zert status` answers the one question — is my machine on? — in plain
-words: a running machine says so with the time its Idle window has left,
+words: a running machine says so with the time its lease has left,
 a sleeping one says `asleep` (it wakes on your next connect, with
 everything as you left it), one still being made says so, and having
 none says that and points at `zert vm`. A state this version of the CLI
@@ -62,9 +64,9 @@ or the stable name in your ssh config (`ssh zert`). The machine need not be
 running — one that fell asleep wakes on your next connect, a few seconds'
 pause, then the same shell, with everything as you left it. Raw ids appear
 in `zert ls` and nowhere on the way in: entry never names an id, so there
-is no command to enter a machine by id. Leaving never kills the VM — only
-`zert kill` ends it: an idle machine falls asleep, and your next connect
-wakes it.
+is no command to enter a machine by id. Leaving never ends the VM —
+only `zert kill` ends it: an idle machine falls asleep, and your next
+connect wakes it.
 
 Every interactive entry (`zert vm` and the entry after a
 copy) runs inside one tmux session in the VM, named `zert`. That is what
@@ -75,20 +77,20 @@ without exiting your shell, use tmux's detach key `Ctrl-b d`. A VM from the
 old, pre-tmux Template falls back to a plain shell: you still get in, only
 without the session restore. Passing your own remote command to ssh runs it
 as given, outside the session. The longest single connection is 8 hours, and
-reaching that cap detaches you — it does not kill the VM.
+reaching that cap detaches you — it does not end the VM.
 
 `zert extract <vm-path> [dir]` is the way back out: it copies a file or
 directory from your live VM into `[dir]` (default: the current directory).
 VM paths resolve against the VM's home directory, just like after a fresh
 ssh login. The entry is streamed back as one compressed tar, and extraction
-refuses to write anything outside the chosen destination. It never creates
-or kills a VM — start one with `zert vm` or `zert <path>` first.
+refuses to write anything outside the chosen destination. It never places
+or ends a VM — ask for one with `zert vm` or `zert <path>` first.
 
 To add args for the zert ssh session, pass them after the command
 (e.g. `zert vm -L 8080:localhost:8080` or `zert ./myproject -L 8080:localhost:8080`).
 With `zert <path>`, extra ssh args also make you enter an already-running
 VM after the copy. Entering — and leaving — never ends a VM either way;
-`zert kill` is the only way one dies — an idle machine falls asleep
+only `zert kill` ends one — an idle machine falls asleep
 instead. The old
 `--keep` flag is still accepted on every entry command (`zert vm`,
 `zert <path>`) for existing scripts; it prints

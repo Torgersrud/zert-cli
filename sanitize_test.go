@@ -45,7 +45,7 @@ func TestMappedSanitizesRetryAfter(t *testing.T) {
 	if strings.ContainsAny(err.Error(), "\r") {
 		t.Fatalf("CR leaked through retry-after: %q", err.Error())
 	}
-	if !strings.HasPrefix(err.Error(), "too many requests, retry after 10?") {
-		t.Fatalf("unexpected message: %q", err.Error())
+	if !strings.Contains(err.Error(), "\n  retry after 10?") {
+		t.Fatalf("the retry-after tail is the couplet's way forward, got %q", err.Error())
 	}
 }

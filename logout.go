@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 )
@@ -27,9 +26,9 @@ func cmdLogout([]string) error {
 		return err
 	}
 	if revoked {
-		fmt.Fprintln(os.Stderr, "logged out")
+		fmt.Println(outcomeRow("logged out", ""))
 	} else {
-		fmt.Fprintln(os.Stderr, "logged out locally (server did not confirm token revocation; tokens expire after 30 days)")
+		fmt.Println(outcomeRow("logged out locally", "server did not confirm token revocation · tokens expire after 30 days"))
 	}
 	return nil
 }

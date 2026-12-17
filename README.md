@@ -93,8 +93,8 @@ VM after the copy. Entering — and leaving — never ends a VM either way;
 only `zert kill` ends one — an idle machine falls asleep
 instead. The old
 `--keep` flag is still accepted on every entry command (`zert vm`,
-`zert <path>`) for existing scripts; it prints
-`--keep is obsolete — vms no longer die on exit` and changes nothing.
+`zert <path>`) for existing scripts; it prints the warning
+`obsolete   --keep — VMs no longer die on exit` and changes nothing.
 
 ## Account commands
 

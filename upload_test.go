@@ -306,7 +306,7 @@ func TestUploadKeepWarnsObsoleteAndNeverKills(t *testing.T) {
 		t.Fatalf("want exactly one --keep deprecation notice on the runner's stderr, got %d in %q", n, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "no longer die on exit") {
-		t.Fatalf("notice must say vms no longer die on exit, got %q", stderr.String())
+		t.Fatalf("notice must say VMs no longer die on exit, got %q", stderr.String())
 	}
 	var plain bool
 	for _, line := range argLines(readLog(t, logPath)) {

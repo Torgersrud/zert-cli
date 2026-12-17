@@ -102,10 +102,12 @@ func scanSSHArgs(args []string) sshScan {
 }
 
 // warnKeepDeprecated prints the one --keep deprecation notice (--keep
-// changes nothing: no entry path kills a vm on exit — see ADR-0004);
-// each entry path that scans once prints it at most once.
+// changes nothing: no entry path kills a VM on exit — see ADR-0004);
+// each entry path that scans once prints it at most once. The notice
+// is the verb column's warning: the yellow verb names the kind of row,
+// the detail says the flag and the consequence.
 func warnKeepDeprecated(stderr io.Writer) {
-	fmt.Fprintln(stderr, "--keep is obsolete — vms no longer die on exit")
+	fmt.Fprintln(stderr, warningRow("obsolete", "--keep — VMs no longer die on exit"))
 }
 
 // TmuxWrapCmd is the remote command an interactive entry runs in place

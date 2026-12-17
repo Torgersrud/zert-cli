@@ -341,8 +341,8 @@ func TestVMLiveMachineIsFoundAndEntered(t *testing.T) {
 	if !strings.Contains(story, "found your vm — entering it") {
 		t.Fatalf("a live machine must be told found, got %q", story)
 	}
-	if strings.Contains(story, "creating") || strings.Contains(story, "waking") {
-		t.Fatalf("a live machine is neither created nor woken, got %q", story)
+	if strings.Contains(story, "placing") || strings.Contains(story, "waking") {
+		t.Fatalf("a live machine is neither placed nor woken, got %q", story)
 	}
 	assertSSHCommonOptions(t, readLog(t, logPath), "vmlive")
 	if asks, placed := fs.ensureCounts(); asks != 1 || len(placed) != 0 {
@@ -365,8 +365,8 @@ func TestVMNothingPlacesTheFirstMachine(t *testing.T) {
 		t.Fatal(err)
 	}
 	story := stderr.String()
-	if !strings.Contains(story, "no live vm — creating one …") {
-		t.Fatalf("a customer with nothing must be told creating, got %q", story)
+	if !strings.Contains(story, "no live vm — placing one …") {
+		t.Fatalf("a customer with nothing must be told placing, got %q", story)
 	}
 	if strings.Contains(story, "found your vm") {
 		t.Fatalf("a customer with nothing owns no machine to find, got %q", story)
@@ -378,14 +378,14 @@ func TestVMNothingPlacesTheFirstMachine(t *testing.T) {
 	assertNoVMDeleted(t, fs, "an entry into a placed machine")
 }
 
-// TestVMExpiredRowIsToldCreating pins spec story 4 end to end on the
+// TestVMExpiredRowIsToldPlacing pins spec story 4 end to end on the
 // entry path: an unanswerable row names no machine to answer — the ask
-// places a new one — so the Customer is told creating, never "found"
+// places a new one — so the Customer is told placing, never "found"
 // (no machine was there to find) and never "waking" (a row that answers
 // nothing was not asleep — there was nothing to wake), and the entry
 // opens into the machine that was placed, never the unanswerable row's
 // id.
-func TestVMExpiredRowIsToldCreating(t *testing.T) {
+func TestVMExpiredRowIsToldPlacing(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmdead"}
 	setupHome(t, fs.URL)
@@ -396,8 +396,8 @@ func TestVMExpiredRowIsToldCreating(t *testing.T) {
 		t.Fatal(err)
 	}
 	story := stderr.String()
-	if !strings.Contains(story, "no live vm — creating one …") {
-		t.Fatalf("an expired row must be told creating, got %q", story)
+	if !strings.Contains(story, "no live vm — placing one …") {
+		t.Fatalf("an expired row must be told placing, got %q", story)
 	}
 	if strings.Contains(story, "found your vm") || strings.Contains(story, "waking") {
 		t.Fatalf("a story the door cannot back must never be told, got %q", story)

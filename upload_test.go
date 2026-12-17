@@ -155,8 +155,8 @@ func TestUploadWakesSleepingVM(t *testing.T) {
 	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "creating one") {
-		t.Fatalf("a sleeper must be announced as woken, never as created, got %q", got)
+	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "placing one") {
+		t.Fatalf("a sleeper must be announced as woken, never as placed, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
 	if asks != 1 || len(placed) != 0 {
@@ -178,10 +178,10 @@ func TestUploadWakesSleepingVM(t *testing.T) {
 	assertNoVMDeleted(t, fs, "an upload that wakes a sleeper")
 }
 
-// TestUploadExpiredRowSaysCreating pins the copy-in path's half of the
+// TestUploadExpiredRowSaysPlacing pins the copy-in path's half of the
 // same truth: an unanswerable row is not a sleeper, so a customer whose
 // only row is clock-run-out hears a machine being placed — never "waking".
-func TestUploadExpiredRowSaysCreating(t *testing.T) {
+func TestUploadExpiredRowSaysPlacing(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmdead"}
 	setupHome(t, fs.URL)
@@ -192,8 +192,8 @@ func TestUploadExpiredRowSaysCreating(t *testing.T) {
 	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stderr.String(), "creating one") || strings.Contains(stderr.String(), "waking") {
-		t.Fatalf("an expired row must be told creating, never waking, got %q", stderr.String())
+	if !strings.Contains(stderr.String(), "placing one") || strings.Contains(stderr.String(), "waking") {
+		t.Fatalf("an expired row must be told placing, never waking, got %q", stderr.String())
 	}
 }
 
@@ -229,7 +229,7 @@ func TestUploadSeveralRowsRefusesInsteadOfPicking(t *testing.T) {
 // policy's copy-in half: several unanswerable rows are not the
 // several-machine anomaly — the Customer has no machine the copy could
 // choose wrong — so the copy proceeds exactly as an empty listing does:
-// the ask places a machine, the story says creating, and the copy
+// the ask places a machine, the story says placing, and the copy
 // streams into what was placed.
 func TestUploadUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	fs := newFakeServer(t)
@@ -242,8 +242,8 @@ func TestUploadUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "creating one") || strings.Contains(got, "several machines") {
-		t.Fatalf("several unanswerable rows must be told creating, never refused as several, got %q", got)
+	if got := stderr.String(); !strings.Contains(got, "placing one") || strings.Contains(got, "several machines") {
+		t.Fatalf("several unanswerable rows must be told placing, never refused as several, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
 	if asks != 1 || len(placed) != 1 || placed[0] != "vm123" {

@@ -156,7 +156,7 @@ func TestExtractCreatesDestDir(t *testing.T) {
 // TestExtractNoLiveVM pins copy-out's half of the door's story (spec
 // story 8): with nothing running, extract asks the door like every other
 // path instead of refusing — the one ensure ask places a machine, the
-// story says creating, and the copy streams out of the machine the ask
+// story says placing, and the copy streams out of the machine the ask
 // answered. Extract still never enters what it asked for: one ssh call,
 // the stream, and out.
 func TestExtractNoLiveVM(t *testing.T) {
@@ -171,8 +171,8 @@ func TestExtractNoLiveVM(t *testing.T) {
 	if err := extractRun("~/out", dest, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "creating one") || strings.Contains(got, "waking") {
-		t.Fatalf("an empty listing must be told creating, never waking, got %q", got)
+	if got := stderr.String(); !strings.Contains(got, "placing one") || strings.Contains(got, "waking") {
+		t.Fatalf("an empty listing must be told placing, never waking, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
 	if asks != 1 || len(placed) != 1 || placed[0] != "vm123" {
@@ -208,8 +208,8 @@ func TestExtractWakesSleepingVM(t *testing.T) {
 	if err := extractRun("~/out", dest, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "creating one") {
-		t.Fatalf("a sleeper must be announced as woken, never as created, got %q", got)
+	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "placing one") {
+		t.Fatalf("a sleeper must be announced as woken, never as placed, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
 	if asks != 1 || len(placed) != 0 {
@@ -254,7 +254,7 @@ func TestExtractSeveralRowsRefusesInsteadOfPicking(t *testing.T) {
 // policy's copy-out half: several unanswerable rows are not the
 // several-machine anomaly — the Customer has no machine the copy could
 // choose wrong — so the copy proceeds exactly as an empty listing does:
-// the ask places a machine, the story says creating, and the stream
+// the ask places a machine, the story says placing, and the stream
 // comes out of what was placed.
 func TestExtractUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	fs := newFakeServer(t)
@@ -269,8 +269,8 @@ func TestExtractUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	if err := extractRun("~/out", dest, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "creating one") || strings.Contains(got, "several machines") {
-		t.Fatalf("several unanswerable rows must be told creating, never refused as several, got %q", got)
+	if got := stderr.String(); !strings.Contains(got, "placing one") || strings.Contains(got, "several machines") {
+		t.Fatalf("several unanswerable rows must be told placing, never refused as several, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
 	if asks != 1 || len(placed) != 1 || placed[0] != "vm123" {

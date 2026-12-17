@@ -32,7 +32,7 @@ func askQuietly(a api) (*vmRow, doorOutcome, error) {
 // carries, told to the caller's writer before the ask explains its wait.
 // The outcome comes from the door, never from a caller's guess at a
 // listing: unanswerable rows answer nothing, so a listing whose rows
-// are all unanswerable is told as creating, matching what the ask then
+// are all unanswerable is told as placing, matching what the ask then
 // does. A several-row listing is the second ask's question (landing
 // (b) of spec #30): the first ask proceeds — the door answers the
 // machine — and the story is the outcome's, never a refusal.
@@ -66,19 +66,19 @@ func TestDoorAskOutcomes(t *testing.T) {
 			name:   "a customer with nothing gets one placed",
 			want:   doorPlaced,
 			wantVM: "vm123",
-			story:  "no live vm — creating one …",
+			story:  "no live vm — placing one …",
 			notSay: "found your vm",
 		},
 		{
-			// TestEnsureExpiredRowStillMeansCreating, moved from the vm
+			// TestVMExpiredRowIsToldPlacing, moved from the vm
 			// suite: an unanswerable row names no machine to answer —
 			// the ask places one instead of answering it, so the story
-			// says creating, never found, never waking.
+			// says placing, never found, never waking.
 			name:    "an unanswerable row is not a machine: one is placed",
 			expired: []string{"vmdead"},
 			want:    doorPlaced,
 			wantVM:  "vm123",
-			story:   "no live vm — creating one …",
+			story:   "no live vm — placing one …",
 			notSay:  "found your vm",
 		},
 		{
@@ -186,8 +186,8 @@ func TestDoorStoryToleratesTheStaleSnapshot(t *testing.T) {
 				t.Fatalf("an id no listed row names is a placed outcome — the story the ask did — got %v", outcome)
 			}
 			story := stderr.String()
-			if !strings.Contains(story, "creating one") {
-				t.Fatalf("the story must be the ask's (creating), got %q", story)
+			if !strings.Contains(story, "placing one") {
+				t.Fatalf("the story must be the ask's (placing), got %q", story)
 			}
 			if strings.Contains(story, tc.notSay) {
 				t.Fatalf("the story must never say %q — the snapshot's word, not the ask's, got %q", tc.notSay, story)

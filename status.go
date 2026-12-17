@@ -21,7 +21,7 @@ func cmdStatus([]string) error {
 	case doorRowNone:
 		fmt.Println("no machine yet — run `zert vm` to make one")
 		return nil
-	case doorRowSeveral, doorRowDead:
+	case doorRowSeveral, doorRowUnanswerable:
 		// the Customer has one machine, so the door naming no row is a
 		// server-side anomaly this command must not paper over —
 		// whether several machines answer or no row does, the admission

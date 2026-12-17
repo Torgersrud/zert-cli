@@ -38,8 +38,8 @@ func resolveCopyTarget(stderr io.Writer) (creds *Credentials, vm *vmRow, created
 	// may stream to or from whichever row sorted first — the anomaly is
 	// refused in the copy arms' one wording, which admits it and points
 	// at the listing. Several rows with nothing answerable are not this
-	// refusal: dead rows are no machines, so below they read as none
-	// and the ask places, exactly as an empty listing does.
+	// refusal: unanswerable rows are no machines, so below they read as
+	// none and the ask places, exactly as an empty listing does.
 	if which == doorRowSeveral {
 		return nil, nil, false, errSeveralMachinesNoCopy
 	}

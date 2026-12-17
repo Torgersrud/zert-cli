@@ -31,11 +31,11 @@ func askQuietly(a api) (*vmRow, doorOutcome, error) {
 // answered as-is, woken, or placed — and the one wording each outcome
 // carries, told to the caller's writer before the ask explains its wait.
 // The outcome comes from the door, never from a caller's guess at a
-// listing: dead rows answer nothing, so a listing whose rows are all
-// unanswerable is told as creating, matching what the ask then does. A
-// several-row listing is the second ask's question (landing (b) of spec
-// #30): the first ask proceeds — the door answers the machine — and the
-// story is the outcome's, never a refusal.
+// listing: unanswerable rows answer nothing, so a listing whose rows
+// are all unanswerable is told as creating, matching what the ask then
+// does. A several-row listing is the second ask's question (landing
+// (b) of spec #30): the first ask proceeds — the door answers the
+// machine — and the story is the outcome's, never a refusal.
 func TestDoorAskOutcomes(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -71,10 +71,10 @@ func TestDoorAskOutcomes(t *testing.T) {
 		},
 		{
 			// TestEnsureExpiredRowStillMeansCreating, moved from the vm
-			// suite: an expired row is a dead machine — the ask places
-			// one instead of answering it, so the story says creating,
-			// never found, never waking.
-			name:    "a dead row is not a machine: one is placed",
+			// suite: an unanswerable row names no machine to answer —
+			// the ask places one instead of answering it, so the story
+			// says creating, never found, never waking.
+			name:    "an unanswerable row is not a machine: one is placed",
 			expired: []string{"vmdead"},
 			want:    doorPlaced,
 			wantVM:  "vm123",
@@ -412,7 +412,8 @@ func TestEnsureRejectsMaliciousID(t *testing.T) {
 // among several rows only the one answerable row (running, asleep, or
 // being made) can be the machine. Several answerable rows are the typed
 // ambiguity; several rows with nothing answerable answer that they are
-// dead rows — the anomaly is several machines, and dead rows are none.
+// unanswerable rows — the anomaly is several machines, and
+// unanswerable rows are none.
 func TestDoorWhichRowAnswers(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -449,9 +450,9 @@ func TestDoorWhichRowAnswers(t *testing.T) {
 			// the unknown-state honesty starts here: a single row is
 			// the machine even when its state word is one this build
 			// does not know — the caller reports the row's state, so
-			// an expired row is reported as the state it carries,
+			// a clock-run-out row is reported as the state it carries,
 			// never as "no machine"
-			name:    "one dead row is still the machine, its state the caller's to report",
+			name:    "one unanswerable row is still the machine, its state the caller's to report",
 			expired: []string{"vmdead"},
 			want:    doorRowMachine,
 			wantVM:  "vmdead",
@@ -472,7 +473,7 @@ func TestDoorWhichRowAnswers(t *testing.T) {
 			want:   doorRowSeveral,
 		},
 		{
-			name:    "the one answerable row among dead ones is the machine",
+			name:    "the one answerable row among unanswerable ones is the machine",
 			live:    []string{"vmlive"},
 			expired: []string{"vmdead"},
 			want:    doorRowMachine,
@@ -486,14 +487,14 @@ func TestDoorWhichRowAnswers(t *testing.T) {
 			want:     doorRowSeveral,
 		},
 		{
-			// several dead rows are not the several-machine anomaly —
-			// the Customer has no machine the door could answer, let
-			// alone several, so the answer says so typed: the copy arms
-			// read it as none and let the ask place, status admits the
-			// listing as unusual
-			name:    "several rows with nothing answerable answer dead rows, not the anomaly",
+			// several unanswerable rows are not the several-machine
+			// anomaly — the Customer has no machine the door could
+			// answer, let alone several, so the answer says so typed:
+			// the copy arms read it as none and let the ask place,
+			// status admits the listing as unusual
+			name:    "several rows with nothing answerable answer unanswerable rows, not the anomaly",
 			expired: []string{"vmA", "vmB"},
-			want:    doorRowDead,
+			want:    doorRowUnanswerable,
 		},
 	}
 	for _, tc := range cases {

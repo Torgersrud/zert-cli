@@ -250,12 +250,13 @@ func TestExtractSeveralRowsRefusesInsteadOfPicking(t *testing.T) {
 	assertNoVMDeleted(t, fs, "a refused extract")
 }
 
-// TestExtractDeadRowsPlaceInsteadOfRefusing pins the corrected policy's
-// copy-out half: several dead rows are not the several-machine anomaly —
-// the Customer has no machine the copy could choose wrong — so the copy
-// proceeds exactly as an empty listing does: the ask places a machine,
-// the story says creating, and the stream comes out of what was placed.
-func TestExtractDeadRowsPlaceInsteadOfRefusing(t *testing.T) {
+// TestExtractUnanswerableRowsPlaceInsteadOfRefusing pins the corrected
+// policy's copy-out half: several unanswerable rows are not the
+// several-machine anomaly — the Customer has no machine the copy could
+// choose wrong — so the copy proceeds exactly as an empty listing does:
+// the ask places a machine, the story says creating, and the stream
+// comes out of what was placed.
+func TestExtractUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmA", "vmB"}
 	setupHome(t, fs.URL)
@@ -269,7 +270,7 @@ func TestExtractDeadRowsPlaceInsteadOfRefusing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := stderr.String(); !strings.Contains(got, "creating one") || strings.Contains(got, "several machines") {
-		t.Fatalf("several dead rows must be told creating, never refused as several, got %q", got)
+		t.Fatalf("several unanswerable rows must be told creating, never refused as several, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
 	if asks != 1 || len(placed) != 1 || placed[0] != "vm123" {
@@ -282,7 +283,7 @@ func TestExtractDeadRowsPlaceInsteadOfRefusing(t *testing.T) {
 	if err != nil || string(b) != "hello" {
 		t.Fatalf("the copy must land what the placed machine streamed, got %q, %v", b, err)
 	}
-	assertNoVMDeleted(t, fs, "an extract past dead rows")
+	assertNoVMDeleted(t, fs, "an extract past unanswerable rows")
 }
 
 func TestExtractTarSlipRefused(t *testing.T) {

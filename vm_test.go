@@ -379,11 +379,12 @@ func TestVMNothingPlacesTheFirstMachine(t *testing.T) {
 }
 
 // TestVMExpiredRowIsToldCreating pins spec story 4 end to end on the
-// entry path: an expired row is a dead machine — it answers nothing, and
-// the ask places a new one — so the Customer is told creating, never
-// "found" (no machine was there to find) and never "waking" (a dead
-// machine cannot be woken), and the entry opens into the machine that
-// was placed, never the dead row's id.
+// entry path: an unanswerable row names no machine to answer — the ask
+// places a new one — so the Customer is told creating, never "found"
+// (no machine was there to find) and never "waking" (a row that answers
+// nothing was not asleep — there was nothing to wake), and the entry
+// opens into the machine that was placed, never the unanswerable row's
+// id.
 func TestVMExpiredRowIsToldCreating(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmdead"}
@@ -402,13 +403,13 @@ func TestVMExpiredRowIsToldCreating(t *testing.T) {
 		t.Fatalf("a story the door cannot back must never be told, got %q", story)
 	}
 	if strings.Contains(story, "vmdead") {
-		t.Fatalf("the dead machine's id is not the Customer's machine, got %q", story)
+		t.Fatalf("the unanswerable row's id is not the Customer's machine, got %q", story)
 	}
 	assertSSHCommonOptions(t, readLog(t, logPath), "vm123")
 	if asks, placed := fs.ensureCounts(); asks != 1 || len(placed) != 1 || placed[0] != "vm123" {
 		t.Fatalf("the ask must place a new machine, got %d asks, placed %v", asks, placed)
 	}
-	assertNoVMDeleted(t, fs, "an entry that places past a dead row")
+	assertNoVMDeleted(t, fs, "an entry that places past an unanswerable row")
 }
 
 func TestVMNoSpawnOnMaliciousID(t *testing.T) {

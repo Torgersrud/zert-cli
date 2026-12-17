@@ -23,10 +23,10 @@ package main
 //     names the way back — and the refusal comes back as an ordinary
 //     error — the module prints to no global and owns no exit policy;
 //   - the which-row ask: "which row is my machine" — answered with the
-//     machine, none, dead rows, or a typed several-machine ambiguity,
-//     from a listing snapshot the ask takes itself; no path reads a
-//     listing row past that answer, so the anomaly is always admitted,
-//     never guessed at;
+//     machine, none, unanswerable rows, or a typed several-machine
+//     ambiguity, from a listing snapshot the ask takes itself; no path
+//     reads a listing row past that answer, so the anomaly is always
+//     admitted, never guessed at;
 //
 // The module takes an api value and never calls requireLogin: it is not
 // a command, and the login and exit policy are the runner's business —
@@ -134,7 +134,7 @@ func askOutcome(rows []vmRow, id string) doorOutcome {
 		return doorAnswered
 	}
 	// no row carries the ask's id — nothing was listed, or the rows that
-	// were are dead ones the ask placed past — so one was placed
+	// were are unanswerable ones the ask placed past — so one was placed
 	return doorPlaced
 }
 
@@ -145,11 +145,12 @@ func askOutcome(rows []vmRow, id string) doorOutcome {
 // none, several answerable rows — the anomaly the door refuses to
 // resolve, because the one-machine law says the Customer has one
 // machine and a listing that names several machines it could answer is
-// a server-side anomaly to admit, never rows[0] to act on — or dead
-// rows, several rows with nothing answerable: the Customer has no
-// machine the door could answer, let alone several, so this answer is
-// none's equal on every path that acts (the copy arms let the ask
-// place) while status, which only reads, admits the listing as unusual.
+// a server-side anomaly to admit, never rows[0] to act on — or
+// unanswerable rows, several rows with nothing answerable: the Customer
+// has no machine the door could answer, let alone several, so this
+// answer is none's equal on every path that acts (the copy arms let the
+// ask place) while status, which only reads, admits the listing as
+// unusual.
 // The ask renders nothing and costs no ensure ask: the callers that
 // need a machine whatever it takes ask askMachine, and the ones that
 // read this answer — status, the copy arms — decide what it means on
@@ -171,7 +172,7 @@ func askWhichRow(a api) (doorRowAnswer, *vmRow, error) {
 	answerable := rowsMatching(rows, rowIsAnswerable)
 	switch len(answerable) {
 	case 0:
-		return doorRowDead, nil, nil
+		return doorRowUnanswerable, nil, nil
 	case 1:
 		return doorRowMachine, &answerable[0], nil
 	default:
@@ -216,9 +217,9 @@ func rowsMatching(rows []vmRow, keep func(vmRow) bool) []vmRow {
 	return out
 }
 
-// doorRowAnswer is the which-row ask's answer: the machine, none, dead
-// rows, or a typed ambiguity — the answers no path may resolve by
-// reading a listing row past them.
+// doorRowAnswer is the which-row ask's answer: the machine, none,
+// unanswerable rows, or a typed ambiguity — the answers no path may
+// resolve by reading a listing row past them.
 type doorRowAnswer int
 
 const (
@@ -237,12 +238,12 @@ const (
 	// row.
 	doorRowSeveral
 
-	// doorRowDead: several rows, every one of them dead — a listing
-	// that names rows but no machine the door can answer. The Customer
-	// has no machine to choose wrong, so the paths that act read this
-	// as none (the machine ask places); status, which only reads,
-	// admits the listing as unusual.
-	doorRowDead
+	// doorRowUnanswerable: several rows, none of which answers — a
+	// listing that names rows but no machine the door can answer. The
+	// Customer has no machine to choose wrong, so the paths that act
+	// read this as none (the machine ask places); status, which only
+	// reads, admits the listing as unusual.
+	doorRowUnanswerable
 )
 
 func (r doorRowAnswer) String() string {
@@ -253,8 +254,8 @@ func (r doorRowAnswer) String() string {
 		return "none"
 	case doorRowSeveral:
 		return "several"
-	case doorRowDead:
-		return "dead rows"
+	case doorRowUnanswerable:
+		return "unanswerable rows"
 	}
 	return "unknown row answer"
 }

@@ -97,7 +97,7 @@ precede the ask and stay true.
   answer) and once per caller for its rendering only: status admits it
   (`errUnusualListing`), the copy arms refuse
   (`errSeveralMachinesNoCopy`). The typed ambiguity means two or more
-  answerable rows — several unanswerable rows answer `doorRowDead`
+  answerable rows — several unanswerable rows answer `doorRowUnanswerable`
   instead: the Customer has no machine to choose wrong, so the copy
   arms read it as none and the ask places, while status, which only
   reads, admits the listing as unusual exactly as before.

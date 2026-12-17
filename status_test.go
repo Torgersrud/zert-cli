@@ -133,13 +133,13 @@ func TestStatusSeveralRowsAdmitsUnusual(t *testing.T) {
 	}
 }
 
-// TestStatusSeveralDeadRowsAdmitsUnusual pins the half of the corrected
-// which-row policy that does not change: any multi-row listing this
-// command cannot answer — several answerable machines, or several rows
-// with nothing answerable — is still the anomaly to admit, because the
-// one-machine law says the Customer's machine is nameable and this
-// listing names it not.
-func TestStatusSeveralDeadRowsAdmitsUnusual(t *testing.T) {
+// TestStatusSeveralUnanswerableRowsAdmitsUnusual pins the half of the
+// corrected which-row policy that does not change: any multi-row
+// listing this command cannot answer — several answerable machines, or
+// several rows with nothing answerable — is still the anomaly to admit,
+// because the one-machine law says the Customer's machine is nameable
+// and this listing names it not.
+func TestStatusSeveralUnanswerableRowsAdmitsUnusual(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)
 	fs.mu.Lock()
@@ -152,17 +152,18 @@ func TestStatusSeveralDeadRowsAdmitsUnusual(t *testing.T) {
 		}
 	})
 	if !strings.Contains(out, "unusual") || !strings.Contains(out, "zert ls") {
-		t.Fatalf("several dead rows are still an unusual listing on this command, got %q", out)
+		t.Fatalf("several unanswerable rows are still an unusual listing on this command, got %q", out)
 	}
 	if strings.Contains(out, "no machine") {
 		t.Fatalf("a multi-row listing is never \"no machine\", got %q", out)
 	}
 }
 
-// TestStatusOneMeaningfulRowAmongDead pins the anomaly's one honest read:
-// when several rows carry exactly one machine the door can answer —
-// running, asleep, or being made — that row is the machine status reports.
-func TestStatusOneMeaningfulRowAmongDead(t *testing.T) {
+// TestStatusOneAnswerableRowAmongUnanswerable pins the anomaly's one
+// honest read: when several rows carry exactly one machine the door can
+// answer — running, asleep, or being made — that row is the machine
+// status reports.
+func TestStatusOneAnswerableRowAmongUnanswerable(t *testing.T) {
 	fs := newFakeServer(t)
 	setupHome(t, fs.URL)
 	fs.mu.Lock()

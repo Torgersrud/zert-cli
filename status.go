@@ -4,9 +4,11 @@ import (
 	"fmt"
 )
 
-// cmdStatus renders the which-row ask's answer in plain words —
-// rendering is the only decision it owns (ADR-0001). The machine's raw
-// id never appears here; ids live in `zert ls` (see README).
+// cmdStatus renders the which-row ask's answer as the D field block: a
+// state row plus one of lease / note / hint, the same shape for every
+// state — the rows and coloring live in the style module, the choice of
+// rows is the only decision this command owns (ADR-0001). The machine's
+// raw id never appears here; ids live in `zert ls` (see README).
 func cmdStatus([]string) error {
 	_, a := requireLogin()
 	which, row, err := askWhichRow(a)
@@ -15,26 +17,33 @@ func cmdStatus([]string) error {
 	}
 	switch which {
 	case doorRowNone:
-		fmt.Println("no machine yet — run `zert vm` to make one")
+		fmt.Println(fieldRow("state", dim.Sprint("none")))
+		fmt.Println(fieldRow("hint", "`zert vm` makes you one"))
 		return nil
 	case doorRowSeveral, doorRowUnanswerable:
+		// a listing anomaly, not a machine state: the several-row
+		// truth speaks its own wording (ADR-0001)
 		fmt.Println(errUnusualListing.Error())
 		return nil
 	}
 	r := *row
 	switch {
 	case r.Creating:
-		fmt.Println("your machine is being created — give it a moment, then ask again")
+		fmt.Println(fieldRow("state", cyan.Sprint("creating")))
+		fmt.Println(fieldRow("note", dim.Sprint("ask again in a moment")))
 	// Asleep is asked before Live because a sleeper is Live too — Live
 	// includes Asleep — and a sleeper carries no clock, so the Live
 	// branch would tell it running with a negative time left
 	case r.Asleep:
-		fmt.Println("your machine is asleep — connect to it and it wakes up, just as you left it")
+		fmt.Println(fieldRow("state", cyan.Sprint("asleep")))
+		fmt.Println(fieldRow("note", dim.Sprint("wakes on connect — just as you left it")))
 	case r.Live:
-		fmt.Printf("your machine is running — %s left before it goes to sleep\n", durationLeft(r))
+		fmt.Println(fieldRow("state", green.Sprint("running")))
+		fmt.Println(fieldRow("lease", durationLeft(r)+" left"))
 	default:
 		// a state word this build has never seen: admitted, pointed at `zert ls` (ADR-0001)
-		fmt.Println("your machine is in a state this version of zert does not know — `zert ls` shows what the server says")
+		fmt.Println(fieldRow("state", dim.Sprint("unknown to this zert")))
+		fmt.Println(fieldRow("hint", "`zert ls` shows what the server says"))
 	}
 	return nil
 }

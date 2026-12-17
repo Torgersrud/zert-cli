@@ -56,7 +56,7 @@ func cmdKill(args []string) error {
 			// the dim note, on the same stream as the outcome rows —
 			// kill's human surface is one stream (stdout is data, and
 			// this is an answer in words, not data)
-			fmt.Fprintln(os.Stderr, dim.Sprint("no VMs to kill"))
+			fmt.Fprintln(os.Stderr, dimNote("no VMs to kill"))
 			return nil
 		}
 		ids := make([]string, 0, len(rows))

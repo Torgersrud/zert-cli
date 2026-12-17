@@ -27,8 +27,10 @@ in both modes).
 **The decisions that are not obvious:**
 
 - **One style module owns every rendered shape.** `style.go` composes
-  the field block (a dim key padded to 8, the value as given), the
-  verb column (dim while the ask is in flight, bold when it lands,
+  the field block (a dim key padded to 8, the value as given — the
+  value's coloring has its own homes there: `fieldState` for the
+  state word, `dimNote` for a dimmed note or label), the verb column
+  (dim while the ask is in flight, bold when it lands,
   yellow for a warning — the verb names the kind of row it is), the
   outcome row (a bold fact joined to its dim " · " aside, the aside
   optional), the ruled table, the refusal couplet (a red bold fact,

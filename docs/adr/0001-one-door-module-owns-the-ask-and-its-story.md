@@ -77,7 +77,10 @@ mapping (`stateWord`) is a second switch over the state vocabulary
 beside `expiryLabel`'s, but it is rendering too: it colors only words
 `expiryLabel` emits — a word it does not recognize wears green — so
 it cannot smuggle a death word past ADR-0004, and it is pinned
-table-driven at the style module.
+table-driven at the style module. The field block's state colorer
+(`fieldState`) is the same discipline for status's own words: it
+colors only what the state row emits, dimming what it does not
+recognize — the honesty of the never-seen word wears the dim.
 
 ## Considered options
 

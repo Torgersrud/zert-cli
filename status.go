@@ -32,13 +32,13 @@ func cmdStatus([]string) error {
 	switch {
 	case r.Creating:
 		fmt.Println(fieldRow("state", fieldState("creating")))
-		fmt.Println(fieldRow("note", dim.Sprint("ask again in a moment")))
+		fmt.Println(fieldRow("note", dimNote("ask again in a moment")))
 	// Asleep is asked before Live because a sleeper is Live too — Live
 	// includes Asleep — and a sleeper carries no clock, so the Live
 	// branch would tell it running with a negative time left
 	case r.Asleep:
 		fmt.Println(fieldRow("state", fieldState("asleep")))
-		fmt.Println(fieldRow("note", dim.Sprint("wakes on connect — just as you left it")))
+		fmt.Println(fieldRow("note", dimNote("wakes on connect — just as you left it")))
 	case r.Live:
 		fmt.Println(fieldRow("state", fieldState("running")))
 		fmt.Println(fieldRow("lease", durationLeft(r)+" left"))

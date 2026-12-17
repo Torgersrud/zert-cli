@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -372,6 +373,37 @@ func TestFieldStateColorsByWhatItNames(t *testing.T) {
 		}
 		if stripped, want := ansiRE.ReplaceAllString(got, ""), tc.word; stripped != want {
 			t.Fatalf("the state word %q carries no other bytes, stripped %q, want %q", tc.word, stripped, want)
+		}
+	}
+}
+
+// TestNoCallSiteColorsItsOwnString pins ADR-0006's law at the source:
+// no call site pads or colors a string — every coloring composes in
+// this module, so a fragment's color is decided once, beside its
+// shape. The scan reads the package's non-test source for the
+// palette and the library itself (any of the seven markers is a call
+// site coloring on its own); this suite's own pins color deliberately
+// and the module is the home being guarded, so both stay out of the
+// scan. Self-armed the way TestTheZertPrefixIsRetired is: the scan
+// file is test source, so its literals scan nothing.
+func TestNoCallSiteColorsItsOwnString(t *testing.T) {
+	files, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.IsDir() || !strings.HasSuffix(f.Name(), ".go") ||
+			strings.HasSuffix(f.Name(), "_test.go") || f.Name() == "style.go" {
+			continue
+		}
+		src, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, marker := range []string{"green.", "cyan.", "dim.", "bold.", "yellow.", "redBold.", "color."} {
+			if strings.Contains(string(src), marker) {
+				t.Fatalf("%s colors a string at its own call site (%s) — the coloring lives in style.go (ADR-0006)", f.Name(), marker)
+			}
 		}
 	}
 }

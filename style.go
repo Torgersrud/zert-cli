@@ -58,6 +58,15 @@ func fieldState(word string) string {
 	return c.Sprint(word)
 }
 
+// dimNote renders a fragment the style dims: a note beside an answer
+// (status's notes), an answer that is itself an aside (kill's empty
+// answer), a label on what follows (the quota listing's "your VMs:").
+// The dim is the style's one decision; the words are the caller's
+// (ADR-0001, ADR-0006: no call site colors a string).
+func dimNote(fragment string) string {
+	return dim.Sprint(fragment)
+}
+
 // verbRow renders one in-flight row of the verb column: the verb padded
 // to 10, then dimmed (pad-then-color), a space, and the detail as
 // given. The ask is still running, so the verb is dim; which verb a

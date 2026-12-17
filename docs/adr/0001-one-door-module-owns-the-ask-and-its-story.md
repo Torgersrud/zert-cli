@@ -109,7 +109,7 @@ precede the ask and stay true.
   wording it worded.
 - Wordings that name the way back are rules about the product, not about
   the command that hits them: they live in `wording.go` as constructors
-  (`errSessionExpired`, `errVMExpired`, `errInvalidVMID`,
+  (`errSessionExpired`, `errVMGone`, `errInvalidVMID`,
   `errUnusualListing`, `errSeveralMachinesNoCopy`), while the outcome
   stories live in `door.go`, one per outcome, told after the ask has
   answered, from what it did. No table, guard or mapper may restate one.

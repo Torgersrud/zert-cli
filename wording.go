@@ -14,10 +14,11 @@ var (
 	// tunnel's 4401 close code are the same rule on two wires.
 	errSessionExpired = errors.New("session expired — run `zert login`")
 
-	// errVMExpired is the gone-machine truth: the vm is gone and `zert
-	// vm` is the way back — one wording for every path that meets a
-	// machine gone, never one per path.
-	errVMExpired = errors.New("vm expired — start a new one with `zert vm`")
+	// errVMGone is the gone-machine truth: the machine is gone — ended,
+	// which no lease lapse ever does — and `zert vm`, whose one ask
+	// places a new one, is the way back — one wording for every path
+	// that meets a machine gone, never one per path.
+	errVMGone = errors.New("your vm is gone — `zert vm` places a new one")
 
 	// errInvalidVMID is the id guard kill and tunnel share: a word that
 	// is neither the stable name nor a valid id is refused before any

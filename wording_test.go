@@ -23,7 +23,7 @@ func TestSessionExpiredWording(t *testing.T) {
 // today the tunnel's 4410 close; the door module's entry paths inherit
 // the same constructor.
 func TestVMGoneWording(t *testing.T) {
-	if got, want := errVMExpired.Error(), "your vm is gone — `zert vm` places a new one"; got != want {
+	if got, want := errVMGone.Error(), "your vm is gone — `zert vm` places a new one"; got != want {
 		t.Fatalf("vm-gone wording = %q, want %q", got, want)
 	}
 }

@@ -358,6 +358,65 @@ func TestLoginStdinWantsTwoLines(t *testing.T) {
 	}
 }
 
+// TestLoginSuccessIsTheOutcomeRow pins the interactive outcome's D
+// shape: the bold "logged in" fact, the account and the host as the
+// dim " · "-joined asides — the "logged in as … (…)" sentence is
+// gone. The row rides stderr like the prompts and the warning;
+// --stdin's stdout contract (pinned above) is untouched.
+func TestLoginSuccessIsTheOutcomeRow(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	ts := stubLogin(t, 200, map[string]any{"token": "tok-abc", "ssh_pubkey": nil})
+	defer ts.Close()
+	overridePrompts(t, "bob@example.com", "hunter2")
+	withNoColor(t, true)
+
+	msg := captureStderr(t, func() {
+		if err := cmdLogin([]string{"--host", ts.URL}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, want := range []string{"logged in", "bob@example.com", ts.URL} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("the outcome row keeps the account and the host as asides, want %q, got %q", want, msg)
+		}
+	}
+	if strings.Contains(msg, "logged in as") {
+		t.Fatalf("the outcome row replaced the old sentence, got %q", msg)
+	}
+}
+
+// TestLoginRenderingIsTheSameFragmentsPiped is the fold-in's diff
+// verification on login's rows, as the prototype did it by hand: the
+// warning and the outcome piped (NoColor on, what a pipe or NO_COLOR
+// makes of them) must be the color-forced rendering's identical
+// fragments, attributes stripped — one wording everywhere, no
+// restyling for plain mode. The insecure happy-path login renders
+// both the yellow warning row and the outcome row, and neither
+// carries a clock, so two renders cannot drift apart.
+func TestLoginRenderingIsTheSameFragmentsPiped(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	ts := stubLogin(t, 200, map[string]any{"token": "tok-abc", "ssh_pubkey": nil})
+	defer ts.Close()
+	run := func() string {
+		overridePrompts(t, "bob@example.com", "hunter2")
+		return captureStderr(t, func() {
+			if err := cmdLogin([]string{"--host", ts.URL, "--insecure"}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	withNoColor(t, false)
+	colored := run()
+	withNoColor(t, true)
+	piped := run()
+	if got, want := ansiRE.ReplaceAllString(colored, ""), piped; got != want {
+		t.Fatalf("piped fragments must be the TTY's: stripped %q, piped %q", got, want)
+	}
+	if !strings.Contains(colored, "\x1b[") {
+		t.Fatalf("the TTY rendering must carry color, got %q", colored)
+	}
+}
+
 // TestLoginInsecureWarnsInClear pins the unencrypted-connection
 // warning's D shape: the verb column's yellow row — no WARNING: shout
 // and no zert: prefix, the column's verb names the kind of row it is

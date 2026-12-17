@@ -84,7 +84,7 @@ func (o doorOutcome) story() string {
 	case doorWoken:
 		return "your vm is asleep — waking it …"
 	case doorPlaced:
-		return "no live vm — creating one …"
+		return "no live vm — placing one …"
 	}
 	return ""
 }

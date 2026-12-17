@@ -161,7 +161,7 @@ func TestTunnelCloseCodes(t *testing.T) {
 		// Customer's with the same bare 4403 and no reason, so the
 		// message must cover both truths and teach the way back
 		{4403, "no such vm (or not yours), or it is asleep — connecting to it (zert vm / ssh zert) wakes it"},
-		{4410, "vm expired — start a new one"},
+		{4410, "your vm is gone — `zert vm` places a new one"},
 	} {
 		code := tc.code
 		ts := stubTunnelServer(t, func(_ http.ResponseWriter, _ *http.Request, ws *websocket.Conn) {
@@ -223,7 +223,7 @@ func TestTunnelCloseReasonPreferred(t *testing.T) {
 	if !strings.Contains(msg, "session limit reached") {
 		t.Fatalf("stderr = %q, want the server close reason", msg)
 	}
-	if strings.Contains(msg, "vm expired") {
+	if strings.Contains(msg, "vm is gone") {
 		t.Fatalf("stderr = %q, want reason instead of the code-table fallback", msg)
 	}
 }

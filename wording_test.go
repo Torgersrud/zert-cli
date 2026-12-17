@@ -17,13 +17,14 @@ func TestSessionExpiredWording(t *testing.T) {
 	}
 }
 
-// The gone-machine truth: the vm is gone and `zert vm` is the way back.
-// One wording, whatever path meets a machine gone — today the tunnel's
-// 4410 close; the door module's entry paths inherit the same
-// constructor.
-func TestVMExpiredWording(t *testing.T) {
-	if got, want := errVMExpired.Error(), "vm expired — start a new one with `zert vm`"; got != want {
-		t.Fatalf("vm-expired wording = %q, want %q", got, want)
+// The gone-machine truth: the machine is gone — ended, which no lease
+// lapse ever does — and `zert vm`, whose one ask places a new one, is
+// the way back. One wording, whatever path meets a machine gone —
+// today the tunnel's 4410 close; the door module's entry paths inherit
+// the same constructor.
+func TestVMGoneWording(t *testing.T) {
+	if got, want := errVMExpired.Error(), "your vm is gone — `zert vm` places a new one"; got != want {
+		t.Fatalf("vm-gone wording = %q, want %q", got, want)
 	}
 }
 

@@ -292,16 +292,18 @@ func TestVMSleeperHearsTheWakeStory(t *testing.T) {
 	if err := vmRun(nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "found your vm") {
-		t.Fatalf("a sleeper must be told the wake, never found, got %q", got)
+	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "entering") {
+		t.Fatalf("a sleeper must be told the wake, never entering, got %q", got)
 	}
 	assertSSHCommonOptions(t, readLog(t, logPath), "vms")
 	assertNoVMDeleted(t, fs, "an entry that wakes a sleeper")
 }
 
-// TestVMLiveMachineIsFoundAndEntered pins the entry path's rendering of
-// the door's answered-as-is outcome.
-func TestVMLiveMachineIsFoundAndEntered(t *testing.T) {
+// TestVMLiveMachineIsAnsweredAndEntered pins the entry path's rendering
+// of the door's answered-as-is outcome: the entering verb row, then the
+// ready line as the outcome row — the machine named and ready as the
+// bold fact, the lease as the dim " · " aside.
+func TestVMLiveMachineIsAnsweredAndEntered(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.live = []string{"vmlive"}
 	setupHome(t, fs.URL)
@@ -312,11 +314,14 @@ func TestVMLiveMachineIsFoundAndEntered(t *testing.T) {
 		t.Fatal(err)
 	}
 	story := stderr.String()
-	if !strings.Contains(story, "found your vm — entering it") {
-		t.Fatalf("a live machine must be told found, got %q", story)
+	if !strings.Contains(story, "entering") || !strings.Contains(story, "your VM") {
+		t.Fatalf("a live machine must be told entering your VM, got %q", story)
 	}
 	if strings.Contains(story, "placing") || strings.Contains(story, "waking") {
 		t.Fatalf("a live machine is neither placed nor woken, got %q", story)
+	}
+	if !strings.Contains(story, "vmlive ready") || !strings.Contains(story, "lease") || !timeLeftRE.MatchString(story) {
+		t.Fatalf("the ready line must be the outcome row with the lease, got %q", story)
 	}
 	assertSSHCommonOptions(t, readLog(t, logPath), "vmlive")
 	if asks, placed := fs.ensureCounts(); asks != 1 || len(placed) != 0 {
@@ -337,11 +342,11 @@ func TestVMNothingPlacesTheFirstMachine(t *testing.T) {
 		t.Fatal(err)
 	}
 	story := stderr.String()
-	if !strings.Contains(story, "no live vm — placing one …") {
+	if !strings.Contains(story, "placing") {
 		t.Fatalf("a customer with nothing must be told placing, got %q", story)
 	}
-	if strings.Contains(story, "found your vm") {
-		t.Fatalf("a customer with nothing owns no machine to find, got %q", story)
+	if strings.Contains(story, "entering") {
+		t.Fatalf("a customer with nothing owns no machine to enter, got %q", story)
 	}
 	assertSSHCommonOptions(t, readLog(t, logPath), "vm123")
 	if asks, placed := fs.ensureCounts(); asks != 1 || len(placed) != 1 || placed[0] != "vm123" {
@@ -363,10 +368,10 @@ func TestVMExpiredRowIsToldPlacing(t *testing.T) {
 		t.Fatal(err)
 	}
 	story := stderr.String()
-	if !strings.Contains(story, "no live vm — placing one …") {
+	if !strings.Contains(story, "placing") {
 		t.Fatalf("an expired row must be told placing, got %q", story)
 	}
-	if strings.Contains(story, "found your vm") || strings.Contains(story, "waking") {
+	if strings.Contains(story, "entering") || strings.Contains(story, "waking") {
 		t.Fatalf("a story the door cannot back must never be told, got %q", story)
 	}
 	if strings.Contains(story, "vmdead") {
@@ -377,6 +382,32 @@ func TestVMExpiredRowIsToldPlacing(t *testing.T) {
 		t.Fatalf("the ask must place a new machine, got %d asks, placed %v", asks, placed)
 	}
 	assertNoVMDeleted(t, fs, "an entry that places past an unanswerable row")
+}
+
+// TestVMReadyLineIsTheOutcomeRow pins the entry outcome's own wording:
+// the machine named and ready as the outcome row's fact, the lease and
+// the time left on it as the " · "-joined aside — the lease is never
+// spoken as an expiry (GLOSSARY: lease; ADR-0004's wording law's
+// sibling — the clock never words the outcome).
+func TestVMReadyLineIsTheOutcomeRow(t *testing.T) {
+	fs := newFakeServer(t) // nothing listed: the ask places the one machine
+	setupHome(t, fs.URL)
+	fakeSSH(t)
+	var stderr bytes.Buffer
+
+	if err := vmRun(nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	story := stderr.String()
+	if !strings.Contains(story, "vm123 ready") {
+		t.Fatalf("the ready line must name the machine ready, got %q", story)
+	}
+	if !strings.Contains(story, "lease") || !timeLeftRE.MatchString(story) {
+		t.Fatalf("the ready line must carry the lease and the time left on it, got %q", story)
+	}
+	if strings.Contains(story, "expires in") {
+		t.Fatalf("the ready line never speaks the clock as an expiry, got %q", story)
+	}
 }
 
 func TestVMNoSpawnOnMaliciousID(t *testing.T) {

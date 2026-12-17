@@ -28,9 +28,10 @@ func askQuietly(a api) (*vmRow, doorOutcome, error) {
 
 // TestDoorAskOutcomes pins the three outcomes once, one per starting
 // state: the machine plus which of the three things the ask did —
-// answered as-is, woken, or placed — and the one wording each outcome
-// carries, told to the caller's writer before the ask explains its wait.
-// The outcome comes from the door, never from a caller's guess at a
+// answered as-is, woken, or placed — and the one verb row each outcome
+// answers, (verb, detail) rendered in the style module's dim in-flight
+// shape, told to the caller's writer once the ask has answered. The
+// outcome comes from the door, never from a caller's guess at a
 // listing: unanswerable rows answer nothing, so a listing whose rows
 // are all unanswerable is told as placing, matching what the ask then
 // does. A several-row listing is the second ask's question (landing
@@ -44,7 +45,8 @@ func TestDoorAskOutcomes(t *testing.T) {
 		expired []string
 		want    doorOutcome
 		wantVM  string
-		story   string
+		verb    string
+		detail  string
 		notSay  string
 	}{
 		{
@@ -52,37 +54,42 @@ func TestDoorAskOutcomes(t *testing.T) {
 			live:   []string{"vmlive"},
 			want:   doorAnswered,
 			wantVM: "vmlive",
-			story:  "found your vm — entering it",
+			verb:   "entering",
+			detail: "your VM",
 		},
 		{
 			name:   "a sleeping machine is woken under its own id",
 			asleep: []string{"vms"},
 			want:   doorWoken,
 			wantVM: "vms",
-			story:  "your vm is asleep — waking it …",
-			notSay: "found your vm",
+			verb:   "waking",
+			detail: "your VM …",
+			notSay: "entering",
 		},
 		{
 			name:   "a customer with nothing gets one placed",
 			want:   doorPlaced,
 			wantVM: "vm123",
-			story:  "no live vm — placing one …",
-			notSay: "found your vm",
+			verb:   "placing",
+			detail: "a VM …",
+			notSay: "entering",
 		},
 		{
 			name:    "an unanswerable row is not a machine: one is placed",
 			expired: []string{"vmdead"},
 			want:    doorPlaced,
 			wantVM:  "vm123",
-			story:   "no live vm — placing one …",
-			notSay:  "found your vm",
+			verb:    "placing",
+			detail:  "a VM …",
+			notSay:  "entering",
 		},
 		{
 			name:   "a several-row listing still gets its machine answered",
 			live:   []string{"vmA", "vmB"},
 			want:   doorAnswered,
 			wantVM: "vmA",
-			story:  "found your vm — entering it",
+			verb:   "entering",
+			detail: "your VM",
 		},
 	}
 	for _, tc := range cases {
@@ -92,6 +99,9 @@ func TestDoorAskOutcomes(t *testing.T) {
 			fs.asleep = tc.asleep
 			fs.expired = tc.expired
 
+			// the fragments are mode-independent; force plain so the
+			// exact-byte pin holds however the suite's stdout is wired
+			withNoColor(t, true)
 			var stderr bytes.Buffer
 			vm, outcome, err := askMachine(api{host: fs.URL}, &stderr, &stderr)
 			if err != nil {
@@ -103,8 +113,8 @@ func TestDoorAskOutcomes(t *testing.T) {
 			if vm.SandboxID != tc.wantVM {
 				t.Fatalf("the ask must answer the Customer's machine %s, got %s", tc.wantVM, vm.SandboxID)
 			}
-			if got := stderr.String(); got != tc.story+"\n" {
-				t.Fatalf("the story told to the caller's writer = %q, want %q", got, tc.story+"\n")
+			if got, want := stderr.String(), verbRow(tc.verb, tc.detail)+"\n"; got != want {
+				t.Fatalf("the story told to the caller's writer = %q, want %q", got, want)
 			}
 			if tc.notSay != "" && strings.Contains(stderr.String(), tc.notSay) {
 				t.Fatalf("the story must never say %q, got %q", tc.notSay, stderr.String())
@@ -124,6 +134,36 @@ func TestDoorAskOutcomes(t *testing.T) {
 	}
 }
 
+// TestDoorVerbRowsAreTheSameFragmentsPiped is the fold-in's diff
+// verification on the verb column, as the prototype did it by hand: the
+// story piped (NoColor on, what a pipe or NO_COLOR makes of it) must be
+// the color-forced rendering's identical fragments, attributes
+// stripped — one wording everywhere, no restyling for plain mode. A
+// story carries no clock, so two renders cannot drift apart by a
+// second; each render gets its own sleeper, because the first ask is
+// the one that wakes it.
+func TestDoorVerbRowsAreTheSameFragmentsPiped(t *testing.T) {
+	run := func() string {
+		fs := newFakeServer(t)
+		fs.asleep = []string{"vms"}
+		var stderr bytes.Buffer
+		if _, _, err := askMachine(api{host: fs.URL}, &stderr, &stderr); err != nil {
+			t.Fatal(err)
+		}
+		return stderr.String()
+	}
+	withNoColor(t, false)
+	colored := run()
+	withNoColor(t, true)
+	piped := run()
+	if got, want := ansiRE.ReplaceAllString(colored, ""), piped; got != want {
+		t.Fatalf("piped fragments must be the TTY's: stripped %q, piped %q", got, want)
+	}
+	if !strings.Contains(colored, "\x1b[") {
+		t.Fatalf("the TTY rendering must carry color, got %q", colored)
+	}
+}
+
 // TestDoorStoryToleratesTheStaleSnapshot pins story 26's mechanism: a
 // snapshot that disagrees with the ask loses — see ADR-0001.
 func TestDoorStoryToleratesTheStaleSnapshot(t *testing.T) {
@@ -136,12 +176,12 @@ func TestDoorStoryToleratesTheStaleSnapshot(t *testing.T) {
 	}{
 		{
 			// the snapshot says live, so a snapshot-derived story would
-			// say found — but the ask answered a machine no row names,
-			// and found is a story this ask cannot back
+			// say entering — but the ask answered a machine no row names,
+			// and entering is a story this ask cannot back
 			name:     "a snapshot that says live loses to an ask that answers an unlisted machine",
 			live:     []string{"ghost"},
 			answered: "vmreal",
-			notSay:   "found your vm",
+			notSay:   "entering",
 		},
 		{
 			// the snapshot says asleep, so a snapshot-derived story would
@@ -177,7 +217,7 @@ func TestDoorStoryToleratesTheStaleSnapshot(t *testing.T) {
 				t.Fatalf("an id no listed row names is a placed outcome — the story the ask did — got %v", outcome)
 			}
 			story := stderr.String()
-			if !strings.Contains(story, "placing one") {
+			if !strings.Contains(story, "placing") {
 				t.Fatalf("the story must be the ask's (placing), got %q", story)
 			}
 			if strings.Contains(story, tc.notSay) {
@@ -230,7 +270,7 @@ func TestEnsureTwiceAnswersSameMachine(t *testing.T) {
 		t.Fatalf("both asks must answer the same machine, got %s then %s", first.SandboxID, second.SandboxID)
 	}
 	if outcome != doorPlaced || outcome2 != doorAnswered {
-		t.Fatalf("the story must say placed then found, got %v then %v", outcome, outcome2)
+		t.Fatalf("the story must answer placed then answered-as-is, got %v then %v", outcome, outcome2)
 	}
 	asks, placed := fs.ensureCounts()
 	if len(placed) != 1 || placed[0] != "vm123" {

@@ -44,18 +44,20 @@ func (o doorOutcome) String() string {
 	return "unknown outcome"
 }
 
-// story is the outcome's one wording, told after the ask has answered —
-// see ADR-0001.
-func (o doorOutcome) story() string {
+// story is the outcome's one answer, the verb row the path speaks
+// while the ask's effect is in flight: verb and detail, not a sentence.
+// The story stays the door's (ADR-0001); the dim in-flight shape is the
+// style module's.
+func (o doorOutcome) story() (verb, detail string) {
 	switch o {
 	case doorAnswered:
-		return "found your vm — entering it"
+		return "entering", "your VM"
 	case doorWoken:
-		return "your vm is asleep — waking it …"
+		return "waking", "your VM …"
 	case doorPlaced:
-		return "no live vm — placing one …"
+		return "placing", "a VM …"
 	}
-	return ""
+	return "", ""
 }
 
 // askMachine is the door's first ask: "give me my machine" — the machine
@@ -73,7 +75,8 @@ func askMachine(a api, story, refusal io.Writer) (*vmRow, doorOutcome, error) {
 		return nil, 0, err
 	}
 	outcome := askOutcome(rows, vm.SandboxID)
-	fmt.Fprintln(story, outcome.story())
+	verb, detail := outcome.story()
+	fmt.Fprintln(story, verbRow(verb, detail))
 	return vm, outcome, nil
 }
 

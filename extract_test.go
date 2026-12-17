@@ -171,7 +171,7 @@ func TestExtractNoLiveVM(t *testing.T) {
 	if err := extractRun("~/out", dest, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "creating one") || strings.Contains(got, "waking yours") {
+	if got := stderr.String(); !strings.Contains(got, "creating one") || strings.Contains(got, "waking") {
 		t.Fatalf("an empty listing must be told creating, never waking, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
@@ -208,7 +208,7 @@ func TestExtractWakesSleepingVM(t *testing.T) {
 	if err := extractRun("~/out", dest, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "waking yours") || strings.Contains(got, "creating one") {
+	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "creating one") {
 		t.Fatalf("a sleeper must be announced as woken, never as created, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()

@@ -315,7 +315,7 @@ func TestVMSleeperHearsTheWakeStory(t *testing.T) {
 	if err := vmRun(nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "waking yours") || strings.Contains(got, "found your vm") {
+	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "found your vm") {
 		t.Fatalf("a sleeper must be told the wake, never found, got %q", got)
 	}
 	assertSSHCommonOptions(t, readLog(t, logPath), "vms")

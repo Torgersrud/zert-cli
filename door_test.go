@@ -59,7 +59,7 @@ func TestDoorAskOutcomes(t *testing.T) {
 			asleep: []string{"vms"},
 			want:   doorWoken,
 			wantVM: "vms",
-			story:  "no live vm — waking yours …",
+			story:  "your vm is asleep — waking it …",
 			notSay: "found your vm",
 		},
 		{
@@ -159,7 +159,7 @@ func TestDoorStoryToleratesTheStaleSnapshot(t *testing.T) {
 			name:     "a snapshot that says asleep loses the same way",
 			asleep:   []string{"ghost"},
 			answered: "vmreal",
-			notSay:   "waking yours",
+			notSay:   "waking",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

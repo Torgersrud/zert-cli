@@ -155,7 +155,7 @@ func TestUploadWakesSleepingVM(t *testing.T) {
 	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "waking yours") || strings.Contains(got, "creating one") {
+	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "creating one") {
 		t.Fatalf("a sleeper must be announced as woken, never as created, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
@@ -179,8 +179,8 @@ func TestUploadWakesSleepingVM(t *testing.T) {
 }
 
 // TestUploadExpiredRowSaysCreating pins the copy-in path's half of the
-// same truth: a dead row is not a sleeper, so a customer whose only row is
-// expired hears a machine being placed — never "waking yours".
+// same truth: an unanswerable row is not a sleeper, so a customer whose
+// only row is clock-run-out hears a machine being placed — never "waking".
 func TestUploadExpiredRowSaysCreating(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.expired = []string{"vmdead"}
@@ -192,7 +192,7 @@ func TestUploadExpiredRowSaysCreating(t *testing.T) {
 	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stderr.String(), "creating one") || strings.Contains(stderr.String(), "waking yours") {
+	if !strings.Contains(stderr.String(), "creating one") || strings.Contains(stderr.String(), "waking") {
 		t.Fatalf("an expired row must be told creating, never waking, got %q", stderr.String())
 	}
 }

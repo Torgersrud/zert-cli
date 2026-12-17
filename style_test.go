@@ -38,6 +38,86 @@ func TestFieldRowPadsThenColors(t *testing.T) {
 	}
 }
 
+// TestVerbRowPadsThenColors pins the verb column's load-bearing rule at
+// the module: the verb is padded to 10 as a bare string and only then
+// dimmed. Padding a colored string counts the ANSI escape bytes, and
+// every column after it collapses.
+func TestVerbRowPadsThenColors(t *testing.T) {
+	withNoColor(t, false)
+	colored := verbRow("entering", "your VM")
+	if !strings.Contains(colored, "\x1b[") {
+		t.Fatalf("color must be on for the pad-then-color pin, got %q", colored)
+	}
+	if got, want := ansiRE.ReplaceAllString(colored, ""), "entering   your VM"; got != want {
+		t.Fatalf("colored row stripped of attributes = %q, want %q — the padding must not count ANSI bytes", got, want)
+	}
+}
+
+// TestEventRowIsTheBoldLandedVerb pins the outcome half of the verb
+// column: the same pad-then-color shape, the verb bold because the
+// thing the path was doing has landed.
+func TestEventRowIsTheBoldLandedVerb(t *testing.T) {
+	withNoColor(t, false)
+	colored := eventRow("uploaded", "demo.tar · 12.3 MiB → 4.1 MiB")
+	if !strings.Contains(colored, "\x1b[1m") {
+		t.Fatalf("the landed verb is bold, got %q", colored)
+	}
+	if got, want := ansiRE.ReplaceAllString(colored, ""), "uploaded   demo.tar · 12.3 MiB → 4.1 MiB"; got != want {
+		t.Fatalf("colored row stripped of attributes = %q, want %q — the padding must not count ANSI bytes", got, want)
+	}
+}
+
+// TestOutcomeRowIsBoldFactDimAside pins the ready-line shape: the bold
+// outcome and its dim " · "-joined aside — not the padded column,
+// because the aside is not column material (prototype d38d581).
+func TestOutcomeRowIsBoldFactDimAside(t *testing.T) {
+	withNoColor(t, false)
+	colored := outcomeRow("vm-7f3a2b91 ready", "lease 4h0m0s left")
+	if !strings.HasPrefix(colored, "\x1b[1mvm-7f3a2b91 ready") {
+		t.Fatalf("the outcome is the bold fact, got %q", colored)
+	}
+	if !strings.Contains(colored, "\x1b[2m · lease 4h0m0s left") {
+		t.Fatalf("the detail is the dim aside, got %q", colored)
+	}
+	if got, want := ansiRE.ReplaceAllString(colored, ""), "vm-7f3a2b91 ready · lease 4h0m0s left"; got != want {
+		t.Fatalf("colored row stripped of attributes = %q, want %q", got, want)
+	}
+}
+
+// TestVerbColumnPlainFallbackIsTheSameFragments pins the TTY/plain rule
+// for the verb column's three rows: NoColor turns Sprint into a
+// pass-through, so a pipe prints the identical fragment bytes — one
+// wording everywhere, no second plain rendering and no mode-dependent
+// wording.
+func TestVerbColumnPlainFallbackIsTheSameFragments(t *testing.T) {
+	withNoColor(t, false)
+	colored := []string{
+		verbRow("waking", "your VM …"),
+		eventRow("extracted", "3 files · 8.2 MiB → 8.4 MiB"),
+		outcomeRow("vm-7f3a2b91 ready", "lease 4h0m0s left"),
+	}
+	withNoColor(t, true)
+	plain := []string{
+		verbRow("waking", "your VM …"),
+		eventRow("extracted", "3 files · 8.2 MiB → 8.4 MiB"),
+		outcomeRow("vm-7f3a2b91 ready", "lease 4h0m0s left"),
+	}
+	for i := range colored {
+		if got, want := ansiRE.ReplaceAllString(colored[i], ""), plain[i]; got != want {
+			t.Fatalf("the pipe must print the TTY's fragments: stripped %q, plain %q", got, want)
+		}
+	}
+	if got, want := plain[0], "waking     your VM …"; got != want {
+		t.Fatalf("plain verb row = %q, want %q", got, want)
+	}
+	if got, want := plain[1], "extracted  3 files · 8.2 MiB → 8.4 MiB"; got != want {
+		t.Fatalf("plain event row = %q, want %q", got, want)
+	}
+	if got, want := plain[2], "vm-7f3a2b91 ready · lease 4h0m0s left"; got != want {
+		t.Fatalf("plain outcome row = %q, want %q", got, want)
+	}
+}
+
 // TestFieldRowPlainFallbackIsTheSameFragments pins the TTY/plain rule:
 // NoColor turns Sprint into a pass-through, so a pipe prints the
 // identical fragment bytes — one wording everywhere, no second plain

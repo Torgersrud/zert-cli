@@ -149,14 +149,19 @@ func TestTunnelRelaysLargeFrame(t *testing.T) {
 
 // captureStderr, shared with the other suites, lives in helpers_test.go.
 
+// TestTunnelCloseCodes pins the relay's refusal for a server that
+// closes without a reason: the wire code translates to the shared
+// refusal (or the 4403 wording, born here) and renders as the couplet
+// — the fact, then the way forward indented on the line below.
 func TestTunnelCloseCodes(t *testing.T) {
 	for _, tc := range []struct {
-		code websocket.StatusCode
-		want string
+		code     websocket.StatusCode
+		wantFact string
+		wantWay  string
 	}{
-		{4401, "session expired"},
-		{4403, "no such vm (or not yours), or it is asleep — connecting to it (zert vm / ssh zert) wakes it"},
-		{4410, "your vm is gone — `zert vm` places a new one"},
+		{4401, "session expired", "run `zert login`"},
+		{4403, "no such VM (or not yours), or it is asleep", "connecting to it (zert vm / ssh zert) wakes it"},
+		{4410, "your VM is gone", "`zert vm` places a new one"},
 	} {
 		code := tc.code
 		ts := stubTunnelServer(t, func(_ http.ResponseWriter, _ *http.Request, ws *websocket.Conn) {
@@ -170,8 +175,11 @@ func TestTunnelCloseCodes(t *testing.T) {
 			}
 		})
 		ts.Close()
-		if !strings.Contains(msg, tc.want) {
-			t.Errorf("code %d: stderr %q, want %q", code, msg, tc.want)
+		if !strings.Contains(msg, tc.wantFact) {
+			t.Errorf("code %d: stderr %q, want the fact %q", code, msg, tc.wantFact)
+		}
+		if !strings.Contains(msg, "\n  "+tc.wantWay) {
+			t.Errorf("code %d: stderr %q, want the way forward %q indented below the fact", code, msg, tc.wantWay)
 		}
 	}
 }
@@ -355,6 +363,20 @@ func TestResolveTunnelTargetEnvTokenEnvHost(t *testing.T) {
 	}
 	if host != "http://127.0.0.1:1234" || token != "envtok" {
 		t.Fatalf("got (%q, %q), want (http://127.0.0.1:1234, envtok)", host, token)
+	}
+}
+
+// TestResolveTunnelTargetNotLoggedIn pins the no-credentials truth: the
+// tunnel speaks the shared refusal (wording.go), not a sentence of its
+// own — one wording per truth (ADR-0001).
+func TestResolveTunnelTargetNotLoggedIn(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("ZERT_TUNNEL_TOKEN", "")
+	t.Setenv("ZERT_HOST", "")
+
+	_, _, err := resolveTunnelTarget()
+	if err == nil || !strings.Contains(err.Error(), "not logged in") {
+		t.Fatalf("want the not-logged-in refusal, got %v", err)
 	}
 }
 
@@ -542,7 +564,7 @@ func TestTunnelRawIDIsUntouched(t *testing.T) {
 		t.Fatalf("a valid id is never the sentinel, got %v", err)
 	}
 	if _, _, err := driveTunnel(t, []string{"not an id"}, ""); err == nil ||
-		!strings.Contains(err.Error(), "invalid vm id") {
+		!strings.Contains(err.Error(), "invalid VM id") {
 		t.Fatalf("want the invalid-id refusal for a non-sentinel word, got %v", err)
 	}
 	fs.mu.Lock()

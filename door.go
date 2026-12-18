@@ -44,18 +44,20 @@ func (o doorOutcome) String() string {
 	return "unknown outcome"
 }
 
-// story is the outcome's one wording, told after the ask has answered —
-// see ADR-0001.
-func (o doorOutcome) story() string {
+// story is the outcome's one answer, the verb row the path speaks
+// while the ask's effect is in flight: verb and detail, not a sentence.
+// The story stays the door's (ADR-0001); the dim in-flight shape is the
+// style module's.
+func (o doorOutcome) story() (verb, detail string) {
 	switch o {
 	case doorAnswered:
-		return "found your vm — entering it"
+		return "entering", "your VM"
 	case doorWoken:
-		return "your vm is asleep — waking it …"
+		return "waking", "your VM …"
 	case doorPlaced:
-		return "no live vm — placing one …"
+		return "placing", "a VM …"
 	}
-	return ""
+	return "", ""
 }
 
 // askMachine is the door's first ask: "give me my machine" — the machine
@@ -73,7 +75,8 @@ func askMachine(a api, story, refusal io.Writer) (*vmRow, doorOutcome, error) {
 		return nil, 0, err
 	}
 	outcome := askOutcome(rows, vm.SandboxID)
-	fmt.Fprintln(story, outcome.story())
+	verb, detail := outcome.story()
+	fmt.Fprintln(story, verbRow(verb, detail))
 	return vm, outcome, nil
 }
 
@@ -206,14 +209,20 @@ func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 	switch resp.StatusCode {
 	case http.StatusCreated:
 	case http.StatusConflict:
-		fmt.Fprintln(refusal, detail(data))
-		fmt.Fprintln(refusal, "your VMs:")
+		// the quota refusal composes the shapes: the couplet — the
+		// server's detail as the fact, the way forward dim below —
+		// then the dim label on the Customer's listing, then the table.
+		// It renders here, through the caller's writer, and returns
+		// typed (wording.go's renderedRefusal) so the funnel carries
+		// the exit without printing the fact a second time.
+		fact := detail(data)
+		fmt.Fprintln(refusal, couplet(fact,
+			joinAsides("zert ls lists your VMs", "zert kill <id> (or zert kill all) frees a slot")))
+		fmt.Fprintln(refusal, dimNote("your VMs:"))
 		if rows, err := listVMs(a); err == nil {
 			printVMs(refusal, rows)
 		}
-		fmt.Fprintln(refusal, "hint: zert ls lists your vms; "+
-			"zert kill <id> (or zert kill all) frees a slot")
-		return nil, errors.New("quota reached")
+		return nil, &renderedRefusal{fact: fact}
 	default:
 		return nil, mapped(resp, data)
 	}
@@ -226,7 +235,7 @@ func ensureVM(a api, refusal io.Writer) (*vmRow, error) {
 		return nil, errors.New("malformed ensure response")
 	}
 	if !validSandboxID(out.SandboxID) {
-		return nil, errors.New("malformed server response: invalid vm id")
+		return nil, errors.New("malformed server response: invalid VM id")
 	}
 	// every 201 outcome — created, woken or returned live — hands over a
 	// running machine, so anything else is a door that did not keep the

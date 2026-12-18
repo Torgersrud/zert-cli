@@ -221,7 +221,7 @@ func uploadRun(arg string, sshArgs []string, stdin io.Reader, stdout, stderr io.
 			kind = "file"
 		}
 	}
-	fmt.Fprintf(stderr, "uploading %s (%s) → %s:~/%s\n", abs, kind, dest, base)
+	fmt.Fprintln(stderr, verbRow("uploading", fmt.Sprintf("%s (%s) → %s:~/%s", abs, kind, dest, base)))
 
 	// the pipe, the release and the precedence are the transfer module's (ADR-0003)
 	var raw int64
@@ -237,11 +237,12 @@ func uploadRun(arg string, sshArgs []string, stdin io.Reader, stdout, stderr io.
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stderr, "uploaded %s (%s → %s compressed)\n", abs, humanBytes(raw), humanBytes(packed))
+	fmt.Fprintln(stderr, eventRow("uploaded", joinAsides(abs,
+		humanBytes(raw)+" → "+humanBytes(packed))))
 
 	// leaving the entered vm never ends it: only `zert kill` ends a machine (ADR-0004)
 	if created || len(scan.args) > 0 {
-		fmt.Fprintf(stderr, "entering vm %s …\n", vm.SandboxID)
+		fmt.Fprintln(stderr, verbRow("entering", vm.SandboxID))
 		return enterVM(vmLink{creds: creds, vm: vm}, scan, stdin, stdout, stderr)
 	}
 	return nil

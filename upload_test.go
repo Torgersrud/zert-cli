@@ -140,6 +140,32 @@ func TestUploadUsesLiveVM(t *testing.T) {
 	}
 }
 
+// TestUploadRendersTheVerbColumn pins the copy-in path's own rows on
+// the verb column: the dim uploading row while the stream runs — it
+// names the source, its kind and the destination — and the bold
+// uploaded event when it lands, carrying the " · "-joined compression
+// detail. A live machine means no door story and no entry handoff, so
+// the two copy rows are the only story this path tells.
+func TestUploadRendersTheVerbColumn(t *testing.T) {
+	fs := newFakeServer(t)
+	fs.live = []string{"vmlive"}
+	setupHome(t, fs.URL)
+	fakeSSH(t)
+	var stderr bytes.Buffer
+	dir := tempDirNamed(t, "mydir")
+
+	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	got := stderr.String()
+	if !strings.Contains(got, "uploading") || !strings.Contains(got, dir+" (dir) → user@vmlive:~/mydir") {
+		t.Fatalf("the packing row must name the stream's source, kind and destination, got %q", got)
+	}
+	if !strings.Contains(got, "uploaded") || !strings.Contains(got, dir+" · ") {
+		t.Fatalf("the landed event must carry the source and the compression detail, got %q", got)
+	}
+}
+
 // TestUploadWakesSleepingVM pins the copy-in path's waking branch: the
 // transfer and the entry after it land in the woken machine (ADR-0001).
 func TestUploadWakesSleepingVM(t *testing.T) {
@@ -153,7 +179,7 @@ func TestUploadWakesSleepingVM(t *testing.T) {
 	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "placing one") {
+	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "placing") {
 		t.Fatalf("a sleeper must be announced as woken, never as placed, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
@@ -189,7 +215,7 @@ func TestUploadExpiredRowSaysPlacing(t *testing.T) {
 	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stderr.String(), "placing one") || strings.Contains(stderr.String(), "waking") {
+	if !strings.Contains(stderr.String(), "placing") || strings.Contains(stderr.String(), "waking") {
 		t.Fatalf("an expired row must be told placing, never waking, got %q", stderr.String())
 	}
 }
@@ -233,7 +259,7 @@ func TestUploadUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	if err := uploadRun(dir, nil, strings.NewReader(""), os.Stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "placing one") || strings.Contains(got, "several machines") {
+	if got := stderr.String(); !strings.Contains(got, "placing") || strings.Contains(got, "several machines") {
 		t.Fatalf("several unanswerable rows must be told placing, never refused as several, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
@@ -280,7 +306,7 @@ func TestUploadKeepWarnsObsoleteAndNeverKills(t *testing.T) {
 		t.Fatalf("want exactly one --keep deprecation notice on the runner's stderr, got %d in %q", n, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "no longer die on exit") {
-		t.Fatalf("notice must say vms no longer die on exit, got %q", stderr.String())
+		t.Fatalf("notice must say VMs no longer die on exit, got %q", stderr.String())
 	}
 	var plain bool
 	for _, line := range argLines(readLog(t, logPath)) {

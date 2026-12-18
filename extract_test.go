@@ -149,6 +149,33 @@ func TestExtractCreatesDestDir(t *testing.T) {
 	}
 }
 
+// TestExtractRendersTheVerbColumn pins the copy-out path's own rows on
+// the verb column: the dim extracting row while the stream runs — it
+// names the remote source and the local destination — and the bold
+// extracted event when it lands, carrying the file count and the
+// " · "-joined compression detail.
+func TestExtractRendersTheVerbColumn(t *testing.T) {
+	fs := newFakeServer(t)
+	fs.live = []string{"vmlive"}
+	setupHome(t, fs.URL)
+	tarPath := makeTarGz(t, tarEntry{name: "out/a.txt", body: "hello", mode: 0644})
+	t.Setenv("FAKE_SSH_STDOUT", tarPath)
+	fakeSSHStreamingStdout(t)
+	var stderr bytes.Buffer
+	dest := t.TempDir()
+
+	if err := extractRun("~/out", dest, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	got := stderr.String()
+	if !strings.Contains(got, "extracting") || !strings.Contains(got, "user@vmlive:~/out → "+dest) {
+		t.Fatalf("the streaming row must name the remote source and the local destination, got %q", got)
+	}
+	if !strings.Contains(got, "extracted") || !strings.Contains(got, "1 files · ") {
+		t.Fatalf("the landed event must carry the file count and the compression detail, got %q", got)
+	}
+}
+
 // TestExtractNoLiveVM pins copy-out's half of the door's story: with
 // nothing running, extract asks the door like every other path instead of
 // refusing — and never enters what it asked for (ADR-0001).
@@ -164,7 +191,7 @@ func TestExtractNoLiveVM(t *testing.T) {
 	if err := extractRun("~/out", dest, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "placing one") || strings.Contains(got, "waking") {
+	if got := stderr.String(); !strings.Contains(got, "placing") || strings.Contains(got, "waking") {
 		t.Fatalf("an empty listing must be told placing, never waking, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
@@ -199,7 +226,7 @@ func TestExtractWakesSleepingVM(t *testing.T) {
 	if err := extractRun("~/out", dest, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "placing one") {
+	if got := stderr.String(); !strings.Contains(got, "waking") || strings.Contains(got, "placing") {
 		t.Fatalf("a sleeper must be announced as woken, never as placed, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()
@@ -254,7 +281,7 @@ func TestExtractUnanswerableRowsPlaceInsteadOfRefusing(t *testing.T) {
 	if err := extractRun("~/out", dest, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if got := stderr.String(); !strings.Contains(got, "placing one") || strings.Contains(got, "several machines") {
+	if got := stderr.String(); !strings.Contains(got, "placing") || strings.Contains(got, "several machines") {
 		t.Fatalf("several unanswerable rows must be told placing, never refused as several, got %q", got)
 	}
 	asks, placed := fs.ensureCounts()

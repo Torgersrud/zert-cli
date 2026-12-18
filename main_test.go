@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -30,6 +31,37 @@ func TestUsageIsTheShortAnswer(t *testing.T) {
 	}
 }
 
+// TestUsageInvertsCommandsBoldProseDim pins the inversion at the
+// block's seam: every command line's command is bold and its prose
+// dim, the header and read-more lines dim throughout — and the
+// stripped bytes are the block's own, so the inversion colors, it
+// never rewords.
+func TestUsageInvertsCommandsBoldProseDim(t *testing.T) {
+	withNoColor(t, false)
+	out := captureStderr(t, usage)
+	for _, want := range []string{"\x1b[1mzert login [--stdin]", "\x1b[1mzert vm\x1b[22m", "\x1b[1mzert kill [<id>..]"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("the commands must render bold, want %s in:\n%s", want, out)
+		}
+	}
+	if !strings.Contains(out, "\x1b[2mzert — your hosted vm") {
+		t.Fatalf("the header line dims throughout, got:\n%s", out)
+	}
+	if got, want := ansiRE.ReplaceAllString(out, ""), usageText; got != want {
+		t.Fatalf("the inversion changes no bytes, stripped = %q, want %q", got, want)
+	}
+}
+
+// TestUsagePlainReprintsTheBlocksBytes pins the inversion's plain half
+// at the seam: NoColor (a pipe, NO_COLOR, TERM=dumb) makes usageRow a
+// pass-through, so the piped answer is the block's own bytes.
+func TestUsagePlainReprintsTheBlocksBytes(t *testing.T) {
+	withNoColor(t, true)
+	if out := captureStderr(t, usage); out != usageText {
+		t.Fatalf("piped usage must be the block's own bytes, got %q, want %q", out, usageText)
+	}
+}
+
 // TestUsageTeachesNoAttachCommand pins that usage never names the
 // removed attach command — the one surface a lost Customer reads.
 func TestUsageTeachesNoAttachCommand(t *testing.T) {
@@ -40,6 +72,38 @@ func TestUsageTeachesNoAttachCommand(t *testing.T) {
 	for _, want := range []string{"zert vm", "zert extract", "zert kill"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("usage must still document %s, got %q", want, out)
+		}
+	}
+}
+
+// TestTheZertPrefixIsRetired pins the fold-in's retirement (#41): no
+// rendering carries the `zert` or `zert tunnel` prefix (with its
+// colon), and (#44) no warning shouts its WARNING prefix — the
+// couplet's red fact is the first thing the Customer reads, the
+// command's name adds nothing a shell prompt has not already said,
+// and the verb column's yellow row names the warning's kind. The scan
+// reads the package's own source, so a reintroduced prefix anywhere
+// fails here instead of in review — the anywhere-invariant, not the
+// one login_test also pins on the rendered warning itself; the
+// literals are assembled from halves so this pin is not itself an
+// occurrence.
+func TestTheZertPrefixIsRetired(t *testing.T) {
+	files, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.IsDir() || !strings.HasSuffix(f.Name(), ".go") {
+			continue
+		}
+		src, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, prefix := range []string{"zert" + ":", "zert tunnel" + ":", "WARNING" + ":"} {
+			if strings.Contains(string(src), prefix) {
+				t.Fatalf("%s still renders the %q prefix", f.Name(), prefix)
+			}
 		}
 	}
 }

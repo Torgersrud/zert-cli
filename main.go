@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 )
 
 // version is set at build time via -ldflags "-X main.version=...".
@@ -16,8 +17,9 @@ type exitError struct {
 
 func (e *exitError) Error() string { return e.err.Error() }
 
-func usage() {
-	fmt.Fprint(os.Stderr, `zert — your hosted vm, from the command line
+// usageText is the bare answer's every line, verbatim — the inversion
+// renders it, plain mode reprints it, so the words live once.
+const usageText = `zert — your hosted vm, from the command line
 
   zert login [--stdin]        authenticate (GUIs: the --stdin contract is in the README)
   zert vm                     your machine, and an ssh session into it
@@ -28,7 +30,12 @@ func usage() {
   zert kill [<id>..]          end vms — bare kill ends every one you have, same as all
 
 read more: github.com/Torgersrud/zert-cli#readme
-`)
+`
+
+func usage() {
+	for _, line := range strings.Split(strings.TrimRight(usageText, "\n"), "\n") {
+		fmt.Fprintln(os.Stderr, usageRow(line))
+	}
 }
 
 func main() {
@@ -68,7 +75,8 @@ func main() {
 		fmt.Println(version)
 	default:
 		if !looksLikePath(cmd) {
-			fmt.Fprintf(os.Stderr, "zert: unknown command %q\n\n", cmd)
+			fmt.Fprintln(os.Stderr, couplet(fmt.Sprintf("unknown command %q", cmd), ""))
+			fmt.Fprintln(os.Stderr)
 			usage()
 			os.Exit(2)
 		}
@@ -78,11 +86,18 @@ func main() {
 		var ee *exitError
 		if errors.As(err, &ee) {
 			if ee.err != nil {
-				fmt.Fprintln(os.Stderr, "zert:", ee.err)
+				fmt.Fprintln(os.Stderr, errCouplet(ee.err))
 			}
 			os.Exit(ee.code)
 		}
-		fmt.Fprintln(os.Stderr, "zert:", err)
+		if alreadyRendered(err) {
+			// the refusal already printed through the caller's writer
+			// (the door's quota composition) — the exit is the
+			// ordinary error path's, the rendering already happened
+			// (wording.go)
+			os.Exit(1)
+		}
+		fmt.Fprintln(os.Stderr, errCouplet(err))
 		os.Exit(1)
 	}
 }

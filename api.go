@@ -85,17 +85,18 @@ func detail(data []byte) string {
 	return "unexpected server response"
 }
 
-// mapped converts a non-2xx status into the CLI error vocabulary.
+// mapped converts a non-2xx status into the CLI error vocabulary — the
+// shared refusals by name, the server's own detail as the bare fact.
 func mapped(resp *http.Response, data []byte) error {
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
-		return &apiError{resp.StatusCode, errSessionExpired.Error()}
+		return errSessionExpired
 	case http.StatusTooManyRequests:
 		ra := sanitize(resp.Header.Get("retry-after"))
 		if ra == "" {
 			ra = "later"
 		}
-		return &apiError{resp.StatusCode, "too many requests, retry after " + ra}
+		return &refusal{fact: "too many requests", way: "retry after " + ra}
 	}
 	return &apiError{resp.StatusCode, detail(data)}
 }
@@ -103,14 +104,17 @@ func mapped(resp *http.Response, data []byte) error {
 func requireLogin() (*Credentials, api) {
 	c, err := loadCredentials()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "zert: not logged in — run `zert login`")
+		// the funnel is unreachable here (this path exits directly), so
+		// the shared refusal renders through the same couplet by hand —
+		// exit code and stream untouched
+		fmt.Fprintln(os.Stderr, errCouplet(errNotLoggedIn))
 		os.Exit(1)
 	}
 	host := c.Host
 	if !c.Insecure {
 		h, err := checkHost(c.Host)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "zert: stored host is not allowed (use https): %v\n", err)
+			fmt.Fprintln(os.Stderr, couplet(fmt.Sprintf("stored host is not allowed (use https): %v", err), ""))
 			os.Exit(1)
 		}
 		host = h

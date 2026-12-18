@@ -171,7 +171,7 @@ func extractRun(vmPathArg, dest string, stderr io.Writer) error {
 	}
 
 	remote := vmUserDest(vm.SandboxID)
-	fmt.Fprintf(stderr, "extracting %s:%s → %s …\n", remote, vmPathArg, absDest)
+	fmt.Fprintln(stderr, verbRow("extracting", remote+":"+vmPathArg+" → "+absDest))
 
 	// the pipe, the release and the precedence are the transfer module's (ADR-0003)
 	var files int
@@ -188,8 +188,8 @@ func extractRun(vmPathArg, dest string, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stderr, "extracted %d files (%s → %s compressed)\n",
-		files, humanBytes(raw), humanBytes(compressed))
+	fmt.Fprintln(stderr, eventRow("extracted", joinAsides(fmt.Sprintf("%d files", files),
+		humanBytes(raw)+" → "+humanBytes(compressed))))
 	return nil
 }
 

@@ -81,6 +81,8 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 	mux.HandleFunc("POST /authenticate", w.authenticate)
 	mux.HandleFunc("POST /continue", w.continueAs)
 	mux.HandleFunc("POST /ensure", w.ensure)
+	mux.HandleFunc("POST /ready", w.ready)
+	mux.HandleFunc("POST /desktop", w.installDesktop)
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -105,17 +107,18 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 
 // wizard is the Setup flow's own state. It holds nothing the next run
 // needs: every step's result persists where its engine persists it
-// (login stores credentials), so the flow resumes from what is
+// (login stores credentials; the entry step stores the managed block
+// in the ssh configuration), so the flow resumes from what is
 // stored, never from memory.
 type wizard struct {
 	flowDone chan struct{}
 	doneOnce sync.Once
 }
 
-// stepComplete ends the flow: every step this build has (#49's
-// authenticate, #52's ensure) completes into it. The steps that
-// follow (#50/#51/#53) slot in ahead of this call — each completing
-// into the next instead of into the flow's end.
+// stepComplete ends the flow. The steps that follow a finished
+// sign-in (#50–#53, run by afterSignIn) each complete into the next,
+// and the last of them — the Desktop-install step (#53) — ends the
+// flow here.
 func (w *wizard) stepComplete() {
 	w.doneOnce.Do(func() { close(w.flowDone) })
 }
@@ -166,7 +169,7 @@ func (w *wizard) authenticate(rw http.ResponseWriter, r *http.Request) {
 	}
 	switch word {
 	case stdinOK:
-		w.ensureStep(rw, email)
+		w.afterSignIn(rw, email)
 	case stdinBadCredentials:
 		renderPage(rw, setupFormPage(setupBadCredentials))
 	case stdinUnprovisioned:
@@ -187,7 +190,7 @@ func (w *wizard) continueAs(rw http.ResponseWriter, r *http.Request) {
 		renderPage(rw, setupFormPage(""))
 		return
 	}
-	w.ensureStep(rw, c.Email)
+	w.afterSignIn(rw, c.Email)
 }
 
 // loginViaEngine is the one seam behind "produce credentials for this

@@ -3,7 +3,9 @@ package main
 // The Setup flow's ensure step (#52, spec #47, ADR-0007): the wizard
 // ensures the machine by asking the door's ask through the door's own
 // engine — askMachine, the same ask every Entry makes — never a second
-// implementation. The page carries the wait in the family's standing
+// implementation. The step sits in the flow's chain between the
+// stable-name entry (#51) and the Desktop install (#53) — the spec's
+// order (#47). The page carries the wait in the family's standing
 // words (setup_pages.go, the door's own story family), streamed and
 // flushed before the ask so a multi-second placing or waking says what
 // it is doing and never reads as a hang; the ask's answer — or its
@@ -18,14 +20,14 @@ import (
 	"net/http"
 )
 
-// ensureStep is the flow's ensure step, slotted after authentication:
-// the account the flow just authenticated (or continued as) is the
-// one whose machine is ensured. The standing words render and flush
-// while the ask is in flight; the ask answers into the landed words
-// and the flow completes — the slot the step that follows (#53) takes
-// over. A refusal or a failed ask renders its own page and leaves the
-// flow open: the step is the ensure ask, and asking again is always
-// the same question (GLOSSARY's Ensure).
+// ensureStep is the flow's ensure step, slotted after the stable-name
+// entry (#51) and before the Desktop install (#53) — the spec's chain
+// order (#47). The standing words render and flush while the ask is
+// in flight; the ask answers into the landed words, and the flow
+// continues on the page's button (/ready runs the steps that follow).
+// A refusal or a failed ask renders its own page and leaves the flow
+// open: the step is the ensure ask, and asking again is always the
+// same question (GLOSSARY's Ensure).
 func (w *wizard) ensureStep(rw http.ResponseWriter, email string) {
 	a, err := ensureAPI()
 	if err != nil {
@@ -61,8 +63,11 @@ func (w *wizard) ensureStep(rw http.ResponseWriter, email string) {
 		io.WriteString(rw, setupEnsureFailedRest())
 		return
 	}
+	// the ask answered: the landed truth completes the page, and the
+	// flow continues on the button — the steps that follow (#53's
+	// Desktop install) render their own pages, so this response ends
+	// here and /ready runs the rest of the chain
 	io.WriteString(rw, setupEnsureLanded())
-	w.stepComplete()
 }
 
 // ensure is the step's retry path: the failed ask's page offers it,
@@ -73,6 +78,17 @@ func (w *wizard) ensure(rw http.ResponseWriter, r *http.Request) {
 		email = c.Email
 	}
 	w.ensureStep(rw, email)
+}
+
+// ready is the landed page's continue: the machine is ensured, and
+// the steps that follow (#53's Desktop install) run now, as the
+// account stored on this computer.
+func (w *wizard) ready(rw http.ResponseWriter, r *http.Request) {
+	email := ""
+	if c, err := loadCredentials(); err == nil {
+		email = c.Email
+	}
+	w.desktopStep(rw, email)
 }
 
 // ensureStanding picks the standing words the page renders while the

@@ -9,8 +9,11 @@ package main
 // no-retry, the outcome derivation — keeps its own suite (door_test);
 // nothing here re-tests it. The drives ride the flow's one seam, the
 // loopback page server, exactly the way the pages drive it: a stored
-// account continues as itself, and the flow completes into the ensure
-// step.
+// account continues as itself, and the flow carries into the ensure
+// step. fakeDoor is the suite's gift to the shared drives: the
+// in-process door fake at the flow's stored host, so every drive
+// whose flow now carries past this step (#51's, #53's) points its
+// ask at a fake with one line.
 
 import (
 	"io"
@@ -36,21 +39,33 @@ func fakeUnansweredAsk(w http.ResponseWriter, _ int) {
 	http.Error(w, `{"detail":"the server did not answer"}`, http.StatusServiceUnavailable)
 }
 
+// fakeDoor points the flow's stored host at a fresh in-process door
+// fake — the one-line setup for every shared drive whose flow now
+// carries past the ensure step (#52), so the step's ask never leaves
+// the test.
+func fakeDoor(t *testing.T) *fakeServer {
+	t.Helper()
+	fs := newFakeServer(t)
+	t.Setenv("ZERT_HOST", fs.URL)
+	return fs
+}
+
 // continueAsStored drives the resumed act against the door fake: an
 // account already on this laptop continues as itself and the flow
-// completes into the ensure step — the drive every ensure test uses,
+// carries into the ensure step — the drive every ensure test uses,
 // with the wizard's opener and login stubs from the #49 vocabulary.
-// It returns the page the step rendered and the wizard run's exit,
-// the halves an awaiting test needs.
-func continueAsStored(t *testing.T, fs *fakeServer) (string, <-chan error) {
+// It returns the page the step rendered, the page's address (its
+// button carries the flow on), and the wizard run's exit.
+func continueAsStored(t *testing.T, fs *fakeServer) (string, string, <-chan error) {
 	t.Helper()
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the finishing drives carry past the Desktop-install step (#53)
 	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
-	return submitForm(t, pageURL, "/continue", nil), done
+	return submitForm(t, pageURL, "/continue", nil), pageURL, done
 }
 
 // TestHavingNoMachineGetsOnePlacedInStandingWords pins the ensure
@@ -61,7 +76,7 @@ func continueAsStored(t *testing.T, fs *fakeServer) (string, <-chan error) {
 // on the page.
 func TestHavingNoMachineGetsOnePlacedInStandingWords(t *testing.T) {
 	fs := newFakeServer(t)
-	body, done := continueAsStored(t, fs)
+	body, pageURL, done := continueAsStored(t, fs)
 
 	for _, want := range []string{
 		"Logged in as bob@example.com.",
@@ -80,8 +95,10 @@ func TestHavingNoMachineGetsOnePlacedInStandingWords(t *testing.T) {
 	if strings.Contains(body, "vm123") {
 		t.Fatalf("no raw id renders on the page, got:\n%s", body)
 	}
+	// the landed page's button carries the flow on, to its end
+	submitForm(t, pageURL, "/ready", nil)
 	if err := awaitDone(t, done); err != nil {
-		t.Fatalf("an ensured machine must complete the flow, got %v", err)
+		t.Fatalf("an ensured machine must carry the flow on, got %v", err)
 	}
 }
 
@@ -92,7 +109,7 @@ func TestHavingNoMachineGetsOnePlacedInStandingWords(t *testing.T) {
 func TestAnAsleepMachineComesBackWokenInStandingWords(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.asleep = []string{"vmsleep"}
-	body, done := continueAsStored(t, fs)
+	body, pageURL, done := continueAsStored(t, fs)
 
 	for _, want := range []string{"Waking your VM …", "Your VM is ready."} {
 		if !strings.Contains(body, want) {
@@ -109,8 +126,9 @@ func TestAnAsleepMachineComesBackWokenInStandingWords(t *testing.T) {
 	if strings.Contains(body, "vmsleep") {
 		t.Fatalf("no raw id renders on the page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil)
 	if err := awaitDone(t, done); err != nil {
-		t.Fatalf("a woken machine must complete the flow, got %v", err)
+		t.Fatalf("a woken machine must carry the flow on, got %v", err)
 	}
 }
 
@@ -121,7 +139,7 @@ func TestAnAsleepMachineComesBackWokenInStandingWords(t *testing.T) {
 func TestARunningMachineComesBackAsItStandsInStandingWords(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.live = []string{"vmlive"}
-	body, done := continueAsStored(t, fs)
+	body, pageURL, done := continueAsStored(t, fs)
 
 	for _, want := range []string{"Entering your VM.", "Your VM is ready."} {
 		if !strings.Contains(body, want) {
@@ -137,8 +155,9 @@ func TestARunningMachineComesBackAsItStandsInStandingWords(t *testing.T) {
 	if strings.Contains(body, "vmlive") {
 		t.Fatalf("no raw id renders on the page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil)
 	if err := awaitDone(t, done); err != nil {
-		t.Fatalf("an answered machine must complete the flow, got %v", err)
+		t.Fatalf("an answered machine must carry the flow on, got %v", err)
 	}
 }
 
@@ -159,6 +178,7 @@ func TestTheStandingWordsRenderWhileTheAskIsInFlight(t *testing.T) {
 		io.WriteString(w, `{"sandbox_id":"vm123","expires_at":9999999999,"state":"running"}`)
 	}
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the finished drive carries past the Desktop-install step (#53)
 	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
@@ -204,8 +224,9 @@ func TestTheStandingWordsRenderWhileTheAskIsInFlight(t *testing.T) {
 	if !strings.Contains(full, "Your VM is ready.") {
 		t.Fatalf("the landed truth renders once the ask answers, got:\n%s", full)
 	}
+	submitForm(t, pageURL, "/ready", nil) // the landed page's button carries the flow on
 	if err := awaitDone(t, done); err != nil {
-		t.Fatalf("an ensured machine must complete the flow, got %v", err)
+		t.Fatalf("an ensured machine must carry the flow on, got %v", err)
 	}
 }
 
@@ -220,7 +241,7 @@ func TestTheQuotaRefusalRendersPlainWordsWithTheWayForward(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.live = []string{"vmtaken"} // the quota is already used
 	fs.create = fakeQuotaRefusal
-	body, done := continueAsStored(t, fs)
+	body, _, done := continueAsStored(t, fs)
 
 	// the fact is the server's own detail — the same fact the door's
 	// terminal couplet renders — and the way forward is the family's
@@ -260,7 +281,7 @@ func TestTheQuotaRefusalRendersPlainWordsWithTheWayForward(t *testing.T) {
 func TestAMachineUnansweredByTheDoorIsRetriedNotDeadEnds(t *testing.T) {
 	fs := newFakeServer(t)
 	fs.create = fakeUnansweredAsk
-	body, done := continueAsStored(t, fs)
+	body, _, done := continueAsStored(t, fs)
 
 	if !strings.Contains(body, "Preparing your VM didn't work.") {
 		t.Fatalf("an unanswered ask must say so in the family's words, got:\n%s", body)

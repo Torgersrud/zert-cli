@@ -277,6 +277,7 @@ func TestTheCredentialsReachTheEngineByStdinNeverArgv(t *testing.T) {
 	fs := newFakeServer(t)
 	t.Setenv("ZERT_HOST", fs.URL) // the engine's stored host is the door the ensure step asks
 	openerLog, loginLog := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 
@@ -312,10 +313,10 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 		word     string
 		exit     int
 		wants    []string
-		form     bool // the retry form stays on the page
+		form     bool // a form stays on the page (the retry, or the ensure step's continue)
 		finishes bool // the flow ends
 	}{
-		{"ok", 0, []string{"Logged in as pat@example.com.", "Your VM is ready."}, false, true},
+		{"ok", 0, []string{"Logged in as pat@example.com.", "Your VM is ready."}, true, true},
 		{"bad-credentials", 1, []string{"That password doesn't match this account."}, true, false},
 		{"unprovisioned", 2, []string{"Your account isn't fully set up.", "Contact whoever invited you"}, false, false},
 		{"rate-limited", 3, []string{"Too many attempts", "wait a minute"}, true, false},
@@ -324,6 +325,7 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 			fs := newFakeServer(t)
 			t.Setenv("ZERT_HOST", fs.URL) // ok continues into the ensure step, which asks the door
 			openerLog, _ := fakeSetupEnv(t)
+			preInstallThePinnedBuild(t) // the ok outcome carries past the install step (#53)
 			t.Setenv("FAKE_LOGIN_WORD", tc.word)
 			t.Setenv("FAKE_LOGIN_EXIT", strconv.Itoa(tc.exit))
 			done := runWizard(t, io.Discard)
@@ -339,6 +341,11 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 				t.Fatalf("the %s outcome must offer a retry form = %v, got:\n%s", tc.word, tc.form, body)
 			}
 			if tc.finishes {
+				// the ok outcome lands on the ensure step's page; its
+				// button carries the flow past it to the end
+				if ready := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ready, "That's as far as this version") {
+					t.Fatalf("the ok outcome must carry past the ensure step, got:\n%s", ready)
+				}
 				if err := awaitDone(t, done); err != nil {
 					t.Fatalf("the ok outcome must finish the flow, got %v", err)
 				}
@@ -402,6 +409,7 @@ func TestSwitchingAccountReachesTheAsk(t *testing.T) {
 func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 	fs := newFakeServer(t) // the door the continued account's ensure step asks
 	openerLog, loginLog := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
@@ -411,6 +419,9 @@ func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 	body := submitForm(t, pageURL, "/continue", nil)
 	if !strings.Contains(body, "Logged in as bob@example.com.") {
 		t.Fatalf("continuing must land on the logged-in page, got:\n%s", body)
+	}
+	if ready := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ready, "That's as far as this version") {
+		t.Fatalf("continuing as the stored account must carry past the ensure step, got:\n%s", ready)
 	}
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("continuing as the stored account must finish the flow, got %v", err)
@@ -428,6 +439,7 @@ func TestAnAbandonedWizardResumesPastAuthentication(t *testing.T) {
 	fs := newFakeServer(t)
 	t.Setenv("ZERT_HOST", fs.URL) // the sign-in's stored host is the door the ensure step asks
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	// act one: the sign-in finishes, the flow ends there — the
 	// Customer closed the page and abandoned the rest
 	done := runWizard(t, io.Discard)
@@ -435,6 +447,7 @@ func TestAnAbandonedWizardResumesPastAuthentication(t *testing.T) {
 	if body := submitForm(t, pageURL, "/authenticate", theCustomerPair()); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("the sign-in must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step — the Customer abandoned the rest
 	awaitDone(t, done)
 	// act two: a fresh act on the same laptop resumes past the ask
 	runWizard(t, io.Discard)
@@ -504,6 +517,7 @@ func setupFlowPages(t *testing.T) map[string]string {
 	fs := newFakeServer(t)
 	t.Setenv("ZERT_HOST", fs.URL) // the sign-in's stored host is the door the ensure step asks
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the ok and continue-as drives carry past the install step (#53)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 	pages["ask"] = fetchPage(t, pageURL)
@@ -513,6 +527,9 @@ func setupFlowPages(t *testing.T) map[string]string {
 	}
 	t.Setenv("FAKE_LOGIN_WORD", "ok")
 	pages["ok"] = submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	// the ok drive lands on the ensure step's page; the button carries
+	// the flow past it to the flow's end
+	pages["ready"] = submitForm(t, pageURL, "/ready", nil)
 	awaitDone(t, done)
 	// the resumed act: the stored account's entry, its switch path,
 	// and the page continuing as it lands on
@@ -521,6 +538,7 @@ func setupFlowPages(t *testing.T) map[string]string {
 	pages["stored account"] = fetchPage(t, pageURL)
 	pages["switch"] = fetchPage(t, strings.TrimSuffix(pageURL, "/")+"/signin")
 	pages["continue as"] = submitForm(t, pageURL, "/continue", nil)
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step to the flow's end
 	awaitDone(t, done)
 	// the ensure step's own pages (#52), each machine standing its own
 	// act on a fresh door fake — the resume above already carries the
@@ -548,9 +566,27 @@ func setupFlowPages(t *testing.T) map[string]string {
 	}
 	// and the step's refusal when it never opens — no account to ask
 	// with on the retry path: the whole-page variant of the failed ask
+	if err := deleteCredentials(); err != nil {
+		t.Fatal(err)
+	}
 	runWizard(t, io.Discard)
 	openerAsk++
 	pages["ensure without an account"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/ensure", nil)
+	// the entry step's broken outcome (#51): a laptop whose ssh
+	// configuration refuses the write — the config path is a
+	// directory — meets the fact, the terminal way in, and the retry
+	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(os.Getenv("HOME"), ".ssh", "config")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(os.Getenv("HOME"), ".ssh", "config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runWizard(t, io.Discard)
+	openerAsk++
+	pages["the way in not prepared"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/continue", nil)
 	return pages
 }
 

@@ -33,12 +33,20 @@ const (
 	setupUnprovisionedFact = "Your account isn't fully set up."
 	setupUnprovisionedWay  = "Contact whoever invited you — they can finish setting it up."
 
-	// setupContinueIntro words where the flow's finished steps land
-	// today: the steps that follow arrive with an update. Each step
-	// that lands (#52's ensure step does today) renders it after its
-	// own landed truth; the steps that follow (#50/#51/#53) replace it
-	// with their own pages.
+	// setupContinueIntro words where the flow's current end lands:
+	// the Desktop-install step is the flow's last step in this
+	// build. The step that follows (#54's handover) replaces this
+	// sentence with its own page.
 	setupContinueIntro = "That's as far as this version of Setup goes — the steps that follow arrive with an update."
+
+	// setupEntryFact and setupEntryWay word the stable-name entry
+	// step's broken outcome (#51): the fact in the family's voice —
+	// the machine's own reason (paths, permissions) is machine-speak
+	// the family bans, so it never renders — and the emergency exit
+	// every broken step offers (ADR-0007): the terminal Entry needs
+	// no preparation.
+	setupEntryFact = "zert couldn't prepare the way into your machine."
+	setupEntryWay  = "You can still get in from the terminal: zert vm."
 )
 
 // The ensure step's sentences (#52) — the door's own story family
@@ -171,13 +179,27 @@ func setupStoredAccountPage(email string) string {
 	return setupPage(body)
 }
 
-// setupContinuePage is where a finished sign-in lands — and the slot
+// setupContinuePage is where the finished steps land — and the slot
 // the steps that follow (#50–#53) take over: today the flow ends
-// here, and the page says so in the family's words.
+// here after the stable-name entry (#51), and the page says so in the
+// family's words.
 func setupContinuePage(email string) string {
 	body := setupHeading +
 		"<p>Logged in as " + html.EscapeString(email) + ".</p>\n" +
 		"<p>" + setupContinueIntro + "</p>\n"
+	return setupPage(body)
+}
+
+// setupEntryNotWrittenPage words the entry step's broken outcome: the
+// fact plainly, the terminal Entry as the way in that still works, and
+// the retry — the step runs again wherever the flow continues.
+func setupEntryNotWrittenPage() string {
+	body := setupHeading +
+		"<p>" + setupEntryFact + "</p>\n" +
+		"<p>" + setupEntryWay + "</p>\n" +
+		"<form method=\"post\" action=\"/continue\">\n" +
+		"<button type=\"submit\">Try again</button>\n" +
+		"</form>\n"
 	return setupPage(body)
 }
 
@@ -208,11 +230,14 @@ func setupEnsureOpening(email, standing string) string {
 }
 
 // setupEnsureLanded completes the page the ask answered: the landed
-// truth every outcome shares, then where the flow goes next — today
-// the flow's end, the slot the steps that follow (#53) take over.
+// truth every outcome shares, and the flow's continue — the steps
+// that follow (#53's Desktop install) render their own pages, so the
+// button runs them (/ready).
 func setupEnsureLanded() string {
 	return "<p>" + setupEnsureReady + "</p>\n" +
-		"<p>" + setupContinueIntro + "</p>\n" +
+		"<form method=\"post\" action=\"/ready\">\n" +
+		"<button type=\"submit\">Continue</button>\n" +
+		"</form>\n" +
 		setupPageBottom()
 }
 
@@ -248,4 +273,45 @@ func setupEnsureFailedRest() string {
 // whole page, the family's words, the retry.
 func setupEnsureFailedPage() string {
 	return setupPage(setupHeading + setupEnsureFailedBody())
+}
+
+// The Desktop-install step's sentences (#53): the agent Desktop in the
+// Customer's words — the agent's app, never the implementation's own
+// name (the glossary's Agent law).
+const (
+	setupDesktopAsk = "Now zert installs the agent's app on this computer — this can take a few minutes."
+
+	setupDesktopFailed = "The download didn't work — check this computer's internet connection, then try again."
+
+	setupDesktopDone = "The agent's app is on this computer."
+)
+
+// setupDesktopPage is the Desktop-install step's offer: one button
+// does the download. notice, when set, is the sentence a failed
+// attempt earned — and the button becomes the retry, so a download
+// that fails is never a dead end.
+func setupDesktopPage(notice string) string {
+	button := "Install the app"
+	if notice != "" {
+		button = "Try again"
+	}
+	body := setupHeading +
+		"<p>" + setupDesktopAsk + "</p>\n"
+	if notice != "" {
+		body += "<p>" + notice + "</p>\n"
+	}
+	body += "<form method=\"post\" action=\"/desktop\">\n" +
+		"<button type=\"submit\">" + button + "</button>\n" +
+		"</form>\n"
+	return setupPage(body)
+}
+
+// setupDesktopDonePage is where a finished install lands today: the
+// app is on the computer, and the flow's current end says so in the
+// words it already had — the handover step (#54) replaces the tail.
+func setupDesktopDonePage() string {
+	body := setupHeading +
+		"<p>" + setupDesktopDone + "</p>\n" +
+		"<p>" + setupContinueIntro + "</p>\n"
+	return setupPage(body)
 }

@@ -133,6 +133,7 @@ func TestBareInteractiveStartsSetup(t *testing.T) {
 	fs := newFakeServer(t)
 	t.Setenv("ZERT_HOST", fs.URL) // the sign-in's stored host is the door the ensure step asks
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	errCh := make(chan error, 1)
 	go func() { errCh <- bareZert() }()
 	pageURL := openerArg(t, openerLog, 1)
@@ -143,6 +144,7 @@ func TestBareInteractiveStartsSetup(t *testing.T) {
 	if body := submitForm(t, pageURL, "/authenticate", theCustomerPair()); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("the bare spelling must drive the same ask, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step to the flow's end
 	if err := awaitDone(t, errCh); err != nil {
 		t.Fatalf("bare interactive zert ended with %v", err)
 	}

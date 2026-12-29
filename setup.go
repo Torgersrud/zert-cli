@@ -79,7 +79,7 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 	// loopback alone: the pages serve this machine and nothing else
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return errors.New("Setup could not open its page on this computer")
+		return errSetupNoPage
 	}
 	w := &wizard{flowDone: make(chan struct{})}
 	mux := http.NewServeMux()
@@ -104,7 +104,7 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 	case <-w.flowDone:
 	case err := <-serveErr:
 		if !errors.Is(err, http.ErrServerClosed) {
-			return errors.New("Setup could not serve its page")
+			return errSetupNoServe
 		}
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -177,7 +177,7 @@ func (w *wizard) authenticate(rw http.ResponseWriter, r *http.Request) {
 	}
 	word, err := loginViaEngine(email, password)
 	if err != nil {
-		renderPage(rw, setupFormPage(setupWentWrongNotice("")))
+		renderPage(rw, setupFormPage(setupWentWrong("Logging in", "")))
 		return
 	}
 	switch word {
@@ -194,7 +194,7 @@ func (w *wizard) authenticate(rw http.ResponseWriter, r *http.Request) {
 		renderPage(rw, setupFormPage(setupRateLimited))
 	default:
 		reason, _ := strings.CutPrefix(word, "error: ")
-		renderPage(rw, setupFormPage(setupWentWrongNotice(sanitize(reason))))
+		renderPage(rw, setupFormPage(setupWentWrong("Logging in", reason)))
 	}
 }
 

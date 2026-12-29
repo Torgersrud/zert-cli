@@ -16,7 +16,7 @@ func TestUsageIsTheShortAnswer(t *testing.T) {
 		t.Fatalf("the bare answer stays short — at most 15 lines, got %d:\n%s", lines, out)
 	}
 	for _, want := range []string{
-		"zert login", "zert vm", "zert <path>", "zert extract",
+		"zert setup", "zert login", "zert vm", "zert <path>", "zert extract",
 		"zert status", "zert ls", "zert kill",
 	} {
 		if !strings.Contains(out, want) {

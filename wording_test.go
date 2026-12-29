@@ -70,6 +70,50 @@ func TestNotLoggedInWording(t *testing.T) {
 	}
 }
 
+// TestTheSetupWayForwardsWording pins the Setup act's way-forwards at
+// the home the letter keeps them (ADR-0001: every customer-facing
+// truth two paths share is spelled once here): the terminal Entry
+// every degraded handover offers — one spelling on the terminal
+// (setup_fast.go's refusals) and on the pages — and the quota way
+// forward the door's own couplet words at the terminal.
+func TestTheSetupWayForwardsWording(t *testing.T) {
+	if got, want := setupEntryWay, "You can still get in from the terminal: zert vm."; got != want {
+		t.Fatalf("the terminal-Entry way forward = %q, want %q", got, want)
+	}
+	if got, want := setupQuotaWay, "In your terminal, zert ls lists your VMs and zert kill all frees a slot. Then start zert setup again."; got != want {
+		t.Fatalf("the quota way forward = %q, want %q", got, want)
+	}
+}
+
+// TestTheSetupTerminalRefusalsWording pins the act's own terminal
+// refusals (setup.go's two bare facts, shaped as the family's
+// refusals): the act that could not start points at the fallback the
+// terminal already prints (the usage block, `zert help`), the pages
+// that died mid-act at the act again — which resumes. Neither path is
+// stageable in a suite (a loopback listen on an ephemeral port does
+// not refuse; a bound server does not die), so the constructors' own
+// bytes are the pin, the discipline the funnel's undrivable decisions
+// already use.
+func TestTheSetupTerminalRefusalsWording(t *testing.T) {
+	if got, want := errSetupNoPage.fact, "Setup could not open its page on this computer"; got != want {
+		t.Fatalf("the no-page fact = %q, want %q", got, want)
+	}
+	if got, want := errSetupNoPage.way, "you can still use the terminal — `zert help` names its commands"; got != want {
+		t.Fatalf("the no-page way forward = %q, want %q", got, want)
+	}
+	if got, want := errSetupNoServe.fact, "Setup could not serve its page"; got != want {
+		t.Fatalf("the no-serve fact = %q, want %q", got, want)
+	}
+	if got, want := errSetupNoServe.way, "run `zert setup` again — it picks up where this left off"; got != want {
+		t.Fatalf("the no-serve way forward = %q, want %q", got, want)
+	}
+	// both render through the family's one funnel shape: the couplet
+	if got, want := errCouplet(errSetupNoPage),
+		"Setup could not open its page on this computer\n  you can still use the terminal — `zert help` names its commands"; got != want {
+		t.Fatalf("the no-page refusal renders as the couplet, got %q, want %q", got, want)
+	}
+}
+
 // TestTheListingAnomaliesShareOneTail pins the shared tail's one home:
 // the unusual listing and the copy refusal point at the same `zert ls`
 // truth, spelled once (verbatim-once-at-the-constructor) — a second

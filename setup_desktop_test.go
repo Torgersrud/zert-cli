@@ -53,9 +53,15 @@ func theAppHomeOn(goos, home string) string {
 // act resumes through, and the state the shared suite's drives need to
 // carry a finished sign-in past this step to the flow's end. The
 // build is the handover suite's stub executable (#54), so the drive
-// continues through the launch as a real installed build would.
+// continues through the launch as a real installed build would. On
+// the Mac (the platform seam answers darwin) the installed build is
+// the DMG's own app bundle, not the artifact file.
 func preInstallThePinnedBuild(t *testing.T) {
 	t.Helper()
+	if desktopOS == "darwin" {
+		preInstallThePinnedAppBundle(t)
+		return
+	}
 	dir := theAppHomeOn(runtime.GOOS, os.Getenv("HOME"))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -63,6 +69,339 @@ func preInstallThePinnedBuild(t *testing.T) {
 	name := theBuildName("0.22.0", runtime.GOOS)
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(desktopStubScript), 0o755); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// theAppBundle is the app bundle the pinned DMG carries — the test's
+// own statement of the Mac's install shape, from upstream's release
+// record (the bundle inside the sealed image), not a read of the
+// wizard's.
+const theAppBundle = "HermesBundled.app"
+
+// theBundleVersionRecord is the app bundle's own statement of its
+// build — the record the installed-version check reads on a Mac, the
+// test's own shape of it.
+func theBundleVersionRecord(build string) string {
+	return "<plist><string>" + build + "</string></plist>\n"
+}
+
+// preInstallThePinnedAppBundle fakes the Mac that already has the
+// pinned build installed: the DMG's own bundle at the install
+// location, its version record the pin's, the runnable stub (the
+// handover suite's) inside — the state a resumed act resumes through.
+func preInstallThePinnedAppBundle(t *testing.T) {
+	t.Helper()
+	dir := theAppHomeOn("darwin", os.Getenv("HOME"))
+	app := filepath.Join(dir, theAppBundle)
+	if err := os.MkdirAll(filepath.Join(app, "Contents", "MacOS"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(app, "Contents", "Info.plist"), []byte(theBundleVersionRecord("0.22.0")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(app, "Contents", "MacOS", "HermesBundled"), []byte(desktopStubScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// fakeMounterScript is the Mac's disk-image mounter as the suite runs
+// it: a stub executable at the mount seam — argv recorded, the mount
+// it is asked for staged with what a real image carries (the app
+// bundle, its version record the pin's, the runnable app inside) —
+// and $FAKE_MOUNT_FAIL refusing the mount the way a damaged image or
+// a busy disk does.
+const fakeMounterScript = `#!/bin/sh
+printf '%s\n' "ARGS $*" >> "$FAKE_MOUNT_LOG"
+if [ "${FAKE_MOUNT_FAIL:-}" = 1 ]; then
+  exit 1
+fi
+if [ "$1" = attach ]; then
+  app="$3/HermesBundled.app"
+  mkdir -p "$app/Contents/MacOS"
+  printf '<plist><string>0.22.0</string></plist>\n' > "$app/Contents/Info.plist"
+  cp "${FAKE_DESKTOP_APP:?}" "$app/Contents/MacOS/HermesBundled"
+  chmod +x "$app/Contents/MacOS/HermesBundled"
+fi
+exit 0
+`
+
+// fakeCopyScript is the Mac's bundle copy as the suite runs it: a stub
+// at the copy seam — argv recorded, the copy done for real, so the
+// bundle landing at the install location is the flow's own doing.
+const fakeCopyScript = `#!/bin/sh
+printf '%s\n' "ARGS $*" >> "$FAKE_MOUNT_LOG"
+exec cp -R "$2" "$3"
+`
+
+// forceTheMacInstall makes the suite's laptop a Mac for this step: the
+// platform seam answers darwin, and the install's two commands — the
+// mount and the copy — are stub executables recording their argv (the
+// fake-ssh family's shape, the way sshPath and setupOpener are
+// faked). The mount's bundle carries the runnable stub the handover
+// launches, so a drive that installs carries on to the flow's end
+// exactly as a real Mac would. It returns the mount log's path: a
+// missing log is itself the pin that no mount ever happened.
+func forceTheMacInstall(t *testing.T) string {
+	t.Helper()
+	t.Cleanup(func() { desktopOS = runtime.GOOS })
+	desktopOS = "darwin"
+	mountLog := filepath.Join(t.TempDir(), "mount.log")
+	t.Setenv("FAKE_MOUNT_LOG", mountLog)
+	t.Setenv("FAKE_DESKTOP_APP", fakeStubExec(t, "the-app", desktopStubScript))
+	t.Cleanup(func() { hdiutilPath, cpPath = "hdiutil", "cp" })
+	hdiutilPath = fakeStubExec(t, "fake-hdiutil", fakeMounterScript)
+	cpPath = fakeStubExec(t, "fake-cp", fakeCopyScript)
+	return mountLog
+}
+
+// TestTheMacMountsThePinnedBundleAndPutsTheAppAtTheInstallLocation pins
+// the Mac's install (#53, the fence ADR-0007 draws around the
+// *bundle* — the install itself is the act's): the pinned DMG is asked
+// for at its pinned address, mounted at a temp mount dir, its app
+// bundle copied to the install location, and the mount detached — the
+// app is what lands, never the disk image, so the handover's launch
+// points at a program (the bundle's inner binary at the stable name)
+// and the act ends at the agent's window.
+func TestTheMacMountsThePinnedBundleAndPutsTheAppAtTheInstallLocation(t *testing.T) {
+	mountLog := forceTheMacInstall(t)
+	openerLog, _ := fakeSetupEnv(t)
+	requests, _ := stubBuildHost(t, serveTheBuild)
+	done := runWizard(t, io.Discard)
+	pageURL := openerArg(t, openerLog, 1)
+
+	submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	if ask := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ask, "Install the app") {
+		t.Fatalf("the Mac must meet the install offer, got:\n%s", ask)
+	}
+	if closing := submitForm(t, pageURL, "/desktop", nil); !strings.Contains(closing, "The agent's app is opening") {
+		t.Fatalf("a finished Mac install must hand the flow to the agent's app, got:\n%s", closing)
+	}
+	if err := awaitDone(t, done); err != nil {
+		t.Fatalf("the Mac install must finish the flow, got %v", err)
+	}
+
+	// the pinned DMG, asked for at its pinned address once
+	wantPath := []string{"/releases/tag/rc.3-v0.22.0/" + theBuildName("0.22.0", "darwin")}
+	if got := requests(); !reflect.DeepEqual(got, wantPath) {
+		t.Fatalf("the Mac must ask the build host exactly once, for the pinned DMG's own address, got %v", got)
+	}
+
+	// the mount, the copy, the detach — the install's own commands, in
+	// order, at the temp mount dir
+	calls := argLines(readLog(t, mountLog))
+	if got, want := len(calls), 3; got != want {
+		t.Fatalf("the install mounts, copies and detaches, got %d commands: %v", got, calls)
+	}
+	attach, theCopy, detach := calls[0], calls[1], calls[2]
+	// attach -mountpoint <mount> -nobrowse <the pinned DMG>
+	f := strings.Fields(strings.TrimPrefix(attach, "ARGS "))
+	if len(f) != 5 || f[0] != "attach" || f[1] != "-mountpoint" || f[3] != "-nobrowse" {
+		t.Fatalf("the mount must attach the downloaded DMG at its own mount dir, got %q", attach)
+	}
+	mount, dmg := f[2], f[4]
+	if want := theBuildName("0.22.0", "darwin"); !strings.HasSuffix(dmg, want) {
+		t.Fatalf("the mounted image must be the pinned DMG, want %q in %q", want, dmg)
+	}
+	target := filepath.Join(theAppHomeOn("darwin", os.Getenv("HOME")), theAppBundle)
+	if got, want := theCopy, "ARGS -R "+filepath.Join(mount, theAppBundle)+" "+target; got != want {
+		t.Fatalf("the copy must put the mounted bundle at the install location, got %q, want %q", got, want)
+	}
+	if got, want := detach, "ARGS detach "+mount; got != want {
+		t.Fatalf("the mount must detach after the copy, got %q, want %q", got, want)
+	}
+
+	// the app landed: the bundle at the install location, its version
+	// record the pin's, a runnable binary inside
+	plist, err := os.ReadFile(filepath.Join(target, "Contents", "Info.plist"))
+	if err != nil {
+		t.Fatalf("the bundle must land at the install location: %v", err)
+	}
+	if got, want := string(plist), theBundleVersionRecord("0.22.0"); got != want {
+		t.Fatalf("the installed bundle's version record must be the pin's, got %q, want %q", got, want)
+	}
+	// one Desktop on the computer
+	entries, err := os.ReadDir(theAppHomeOn("darwin", os.Getenv("HOME")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if want := []string{theAppBundle}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("one Desktop on the computer, got %v", names)
+	}
+	// the launch: the bundle's own inner binary, pointed at the stable
+	// name — never the disk image
+	launches := awaitDesktopArgv(t)
+	if got, want := len(launches), 1; got != want {
+		t.Fatalf("the Desktop launches once, got %d: %v", got, launches)
+	}
+	inner := filepath.Join(target, "Contents", "MacOS", "HermesBundled")
+	if got, want := launches[0], "ARGS "+inner+" --connect "+stableName; got != want {
+		t.Fatalf("the Mac's launch points at the bundle's own binary, got %q, want %q", got, want)
+	}
+}
+
+// TestTheMacsInstalledAppBundleIsWhatResumeFinds pins the Mac's half of
+// the resume law (#53/#55): the installed-version check finds the
+// installed app bundle — version record and all — so a Mac that
+// already has the pinned build skips the step: no download, no mount,
+// and the act still ends at the agent's window.
+func TestTheMacsInstalledAppBundleIsWhatResumeFinds(t *testing.T) {
+	mountLog := forceTheMacInstall(t)
+	openerLog, _, fs := fakeSetupEnvWithDoor(t)
+	requests, _ := stubBuildHost(t, serveTheBuild)
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
+		t.Fatal(err)
+	}
+	preInstallThePinnedBuild(t) // the Mac's shape: the installed bundle
+	done := runWizard(t, io.Discard)
+	pageURL := openerArg(t, openerLog, 1)
+
+	submitForm(t, pageURL, "/continue", nil)
+	ready := submitForm(t, pageURL, "/ready", nil)
+	if strings.Contains(ready, "Install the app") {
+		t.Fatalf("a Mac with the pinned bundle installed must skip the install step, got:\n%s", ready)
+	}
+	if !strings.Contains(ready, "The agent's app is opening") {
+		t.Fatalf("the skipped step must run the flow's end — the handover's closing line, got:\n%s", ready)
+	}
+	if err := awaitDone(t, done); err != nil {
+		t.Fatalf("the skipped step must finish the flow, got %v", err)
+	}
+	if got := requests(); len(got) != 0 {
+		t.Fatalf("an installed bundle must never be re-downloaded, got %v", got)
+	}
+	if _, err := os.Stat(mountLog); err == nil {
+		t.Fatalf("an installed bundle is never mounted again:\n%s", readLog(t, mountLog))
+	}
+	// and the launch still points at the bundle's own binary
+	launches := awaitDesktopArgv(t)
+	target := filepath.Join(theAppHomeOn("darwin", os.Getenv("HOME")), theAppBundle)
+	if got, want := launches[0], "ARGS "+filepath.Join(target, "Contents", "MacOS", "HermesBundled")+" --connect "+stableName; got != want {
+		t.Fatalf("the Mac's launch points at the bundle's own binary, got %q, want %q", got, want)
+	}
+}
+
+// TestTheMacsOlderBundleDoesNotCountAndIsReplacedByThePinnedOne pins
+// the installed-version check and the one-Desktop law on the Mac
+// (#53/#55): an older build's bundle at the install location is not
+// the pinned build — its own version record says so — so the step
+// runs, and the pinned bundle replaces it whole.
+func TestTheMacsOlderBundleDoesNotCountAndIsReplacedByThePinnedOne(t *testing.T) {
+	forceTheMacInstall(t)
+	openerLog, _, fs := fakeSetupEnvWithDoor(t)
+	requests, _ := stubBuildHost(t, serveTheBuild)
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
+		t.Fatal(err)
+	}
+	// an older build's bundle: present, runnable-looking, its own
+	// version record one build behind the pin
+	dir := theAppHomeOn("darwin", os.Getenv("HOME"))
+	app := filepath.Join(dir, theAppBundle)
+	if err := os.MkdirAll(filepath.Join(app, "Contents", "MacOS"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(app, "Contents", "Info.plist"), []byte(theBundleVersionRecord("0.21.0")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(app, "Contents", "MacOS", "HermesBundled"), []byte("the old build"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	done := runWizard(t, io.Discard)
+	pageURL := openerArg(t, openerLog, 1)
+
+	submitForm(t, pageURL, "/continue", nil)
+	ask := submitForm(t, pageURL, "/ready", nil)
+	if !strings.Contains(ask, "Install the app") {
+		t.Fatalf("an older bundle is not the pinned build — the step must run, got:\n%s", ask)
+	}
+	if got := submitForm(t, pageURL, "/desktop", nil); !strings.Contains(got, "The agent's app is opening") {
+		t.Fatalf("the install must hand the flow to the agent's app, got:\n%s", got)
+	}
+	if err := awaitDone(t, done); err != nil {
+		t.Fatalf("the install must finish the flow, got %v", err)
+	}
+
+	// one Desktop, and its record is the pin's
+	plist, err := os.ReadFile(filepath.Join(app, "Contents", "Info.plist"))
+	if err != nil || string(plist) != theBundleVersionRecord("0.22.0") {
+		t.Fatalf("the pinned bundle must replace the older one whole, got %q (%v)", string(plist), err)
+	}
+	bin, err := os.ReadFile(filepath.Join(app, "Contents", "MacOS", "HermesBundled"))
+	if err != nil || string(bin) != desktopStubScript {
+		t.Fatalf("the pinned bundle's binary must replace the older one, got %q (%v)", string(bin), err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if want := []string{theAppBundle}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("one Desktop on the computer, got %v", names)
+	}
+	if got := requests(); len(got) != 1 {
+		t.Fatalf("the pinned DMG is downloaded once, got %v", got)
+	}
+}
+
+// TestAMountThatFailsSpeaksPlainWordsAndTheRetryInstalls pins the
+// Mac's no-dead-end law (#53, #47's story 28's sibling): a mount that
+// refuses — a damaged image, a busy disk — is the machine's own
+// trouble, so it speaks its own plain words (never the download's
+// network-blaming sentence, never the mounter's own words), the retry
+// is right on the page, nothing half-installs, and the retry finishes
+// the act once the mount works.
+func TestAMountThatFailsSpeaksPlainWordsAndTheRetryInstalls(t *testing.T) {
+	forceTheMacInstall(t)
+	t.Setenv("FAKE_MOUNT_FAIL", "1")
+	openerLog, _ := fakeSetupEnv(t)
+	_, _ = stubBuildHost(t, serveTheBuild) // the download answers; the mount refuses
+	done := runWizard(t, io.Discard)
+	pageURL := openerArg(t, openerLog, 1)
+	submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	submitForm(t, pageURL, "/ready", nil)
+
+	failed := submitForm(t, pageURL, "/desktop", nil)
+	for _, want := range []string{
+		"Installing the agent's app didn't work — try again.",
+		"<button type=\"submit\">Try again</button>",
+	} {
+		if !strings.Contains(failed, want) {
+			t.Fatalf("a refused mount must carry %q, got:\n%s", want, failed)
+		}
+	}
+	// the machine's trouble, in the family's words: never the
+	// download's sentence, never the mount's own name or the image's
+	for _, banned := range []string{
+		"check this computer's internet connection",
+		"hdiutil", "mount", "dmg", "HermesBundled",
+	} {
+		if strings.Contains(failed, banned) {
+			t.Fatalf("a refused mount speaks the family's words, never %q, got:\n%s", banned, failed)
+		}
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("a refused mount must not end the flow, got %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	// and nothing half-installed: no bundle at the install location
+	if _, err := os.Stat(filepath.Join(theAppHomeOn("darwin", os.Getenv("HOME")), theAppBundle)); err == nil {
+		t.Fatalf("a refused mount installs nothing — no bundle may land, got one at %s", theAppBundle)
+	}
+
+	t.Setenv("FAKE_MOUNT_FAIL", "")
+	retry := submitForm(t, pageURL, "/desktop", nil)
+	if !strings.Contains(retry, "The agent's app is opening") {
+		t.Fatalf("the retry must install the app and hand the flow over once the mount works, got:\n%s", retry)
+	}
+	if err := awaitDone(t, done); err != nil {
+		t.Fatalf("the retried install must finish the flow, got %v", err)
 	}
 }
 

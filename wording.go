@@ -88,6 +88,57 @@ var (
 	errNotLoggedIn = &refusal{fact: "not logged in", way: runLogin}
 )
 
+// The Setup act's way-forwards (spec #47, ADR-0007), spelled once here
+// — the letter's home — because they are cross-surface truths: the
+// terminal Entry renders on the terminal (setup_fast.go's degraded
+// handovers) and on the pages (every broken step's refusal body) one
+// spelling, and the quota way forward is the door's own couplet's
+// truth carried to the page. The pages compose from these; the words
+// live here.
+const (
+	// setupEntryWay is the emergency exit every broken Setup step
+	// offers (ADR-0007's never-silence law): the terminal Entry needs
+	// no preparation, so it still works wherever the act broke.
+	setupEntryWay = "You can still get in from the terminal: zert vm."
+
+	// setupQuotaWay mirrors the door's own way forward (door.go's
+	// quota couplet: `zert ls lists your VMs · zert kill <id> (or
+	// zert kill all) frees a slot`) in the page's family — the same
+	// way forward, its id clause left at the terminal, because no raw
+	// id renders on any page, and the way back into the act named: the
+	// Customer is in a browser, not at a prompt.
+	setupQuotaWay = "In your terminal, zert ls lists your VMs and zert kill all frees a slot. Then start zert setup again."
+)
+
+// The Setup act's own terminal refusals — the act that could not start
+// and the pages that died mid-act — worded at the family's one home
+// because the CLI's one funnel renders them through the same couplet
+// every refusal renders through. Neither is stageable in a suite (a
+// loopback listen on an ephemeral port does not refuse; a bound server
+// does not die), so their pins are the constructors' own bytes below
+// (wording_test.go).
+var (
+	// errSetupNoPage words the act that could not start: the pages
+	// could not bind on this computer, so no browser opens. The way
+	// forward is the fallback the terminal already prints — the usage
+	// block, `zert help`: the terminal's commands still work when the
+	// browser surface cannot.
+	errSetupNoPage = &refusal{
+		fact: "Setup could not open its page on this computer",
+		way:  "you can still use the terminal — `zert help` names its commands",
+	}
+
+	// errSetupNoServe words the pages that died mid-act: the tab the
+	// Customer reads goes quiet, and the terminal says why. The way
+	// forward is the family's universal retry — the act again — and a
+	// re-run resumes from what the engines stored, never from the
+	// beginning.
+	errSetupNoServe = &refusal{
+		fact: "Setup could not serve its page",
+		way:  "run `zert setup` again — it picks up where this left off",
+	}
+)
+
 // coupletFragments splits any error into the couplet's two lines: a
 // refusal carries its own fact and way forward; any other error is a
 // fact alone.

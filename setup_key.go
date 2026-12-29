@@ -64,17 +64,26 @@ func zertConfigDir() (string, error) {
 // registration. A successful step hands the flow to afterSignIn with
 // its sentences, so the steps that follow run in the same act and the
 // landing carries what the key step did; a refused registration keeps
-// the flow open with the retry riding the flow's own /continue.
+// the flow open with the retry riding the flow's own /continue. The
+// account is read through ensureAPI — the door's own no-exit reading
+// — never requireLogin: the wizard's surface is the page, and
+// credential trouble mid-act is a plain-words failure there (the
+// ensure step's own law), never the terminal's os.Exit, which would
+// leave a dead tab the Customer cannot answer.
 func (w *wizard) prepareKey(rw http.ResponseWriter, email string) {
 	pub, err := ensureSetupKey()
 	if err != nil {
-		renderPage(rw, setupKeyFailedPage(setupKeyWentWrong("")))
+		renderPage(rw, setupKeyFailedPage(setupWentWrong("Preparing this computer", "")))
 		return
 	}
-	_, a := requireLogin()
+	a, err := ensureAPI()
+	if err != nil {
+		renderPage(rw, setupKeyFailedPage(setupWentWrong("Preparing this computer", "")))
+		return
+	}
 	me, err := getMe(a)
 	if err != nil {
-		renderPage(rw, setupKeyFailedPage(setupKeyWentWrong(err.Error())))
+		renderPage(rw, setupKeyFailedPage(setupWentWrong("Preparing this computer", theServerReason(err))))
 		return
 	}
 	if me.SSHPubkey != nil && sameRegisteredKey(*me.SSHPubkey, pub) {
@@ -83,7 +92,7 @@ func (w *wizard) prepareKey(rw http.ResponseWriter, email string) {
 	}
 	displaced := me.SSHPubkey != nil && strings.TrimSpace(*me.SSHPubkey) != ""
 	if err := keyRegisterRun(strings.NewReader(pub), io.Discard); err != nil {
-		renderPage(rw, setupKeyFailedPage(setupKeyWentWrong(err.Error())))
+		renderPage(rw, setupKeyFailedPage(setupWentWrong("Preparing this computer", theServerReason(err))))
 		return
 	}
 	if displaced {
@@ -188,11 +197,17 @@ func sshWire(b []byte) []byte {
 	return out
 }
 
+// sshPublicKeyWire is the public key's own wire blob — the type and
+// the material, length-prefixed — the one shape both halves carry:
+// the public line's base64 and the private container's key section.
+func sshPublicKeyWire(pub ed25519.PublicKey) []byte {
+	return append(sshWire([]byte(sshKeyType)), sshWire(pub)...)
+}
+
 // setupPubKeyLine is the public line the account registers: the key's
 // type, its material, and a comment naming the tool that made it.
 func setupPubKeyLine(pub ed25519.PublicKey) string {
-	wire := append(sshWire([]byte(sshKeyType)), sshWire(pub)...)
-	return sshKeyType + " " + base64.StdEncoding.EncodeToString(wire) + " " + setupKeyComment
+	return sshKeyType + " " + base64.StdEncoding.EncodeToString(sshPublicKeyWire(pub)) + " " + setupKeyComment
 }
 
 // opensshPrivateBlock is the private half in OpenSSH's own container
@@ -202,7 +217,7 @@ func setupPubKeyLine(pub ed25519.PublicKey) string {
 func opensshPrivateBlock(pub ed25519.PublicKey, priv ed25519.PrivateKey) string {
 	var check [4]byte
 	_, _ = rand.Read(check[:]) // crypto/rand never fails (Go 1.24+); GenerateKey already needed it
-	pubWire := append(sshWire([]byte(sshKeyType)), sshWire(pub)...)
+	pubWire := sshPublicKeyWire(pub)
 	// the encrypted section opens with the check int said twice,
 	// raw — no length prefix: it is the container's own integrity
 	// check, not one of its strings

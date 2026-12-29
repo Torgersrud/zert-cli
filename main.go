@@ -21,6 +21,7 @@ func (e *exitError) Error() string { return e.err.Error() }
 // renders it, plain mode reprints it, so the words live once.
 const usageText = `zert — your hosted vm, from the command line
 
+  zert setup                   the one act: a new laptop to the agent's window
   zert login [--stdin]        authenticate (GUIs: the --stdin contract is in the README)
   zert vm                     your machine, and an ssh session into it
   zert <path>                 copy a local file or dir into your vm, then enter it

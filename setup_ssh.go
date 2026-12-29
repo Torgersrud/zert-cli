@@ -115,23 +115,36 @@ func ensureSSHEntry() error {
 	return os.Chmod(path, 0o600)
 }
 
-// sshEntryCurrent reports whether content carries the block exactly
-// as Setup writes it — the resume test: a current block is skipped,
-// a hand-edited or stale one is rewritten.
-func sshEntryCurrent(content string) bool {
+// sshEntrySpan finds the managed block's span in content: the byte
+// its begin marker starts at, and the byte just past the end marker's
+// line — the newline after the end marker included, and the CRLF a
+// hand file may carry too, so the whole block goes when it is
+// replaced. ok says a fenced pair is there at all.
+func sshEntrySpan(content string) (start, end int, ok bool) {
 	i := strings.Index(content, sshEntryBeginMarker)
-	if i < 0 || (i > 0 && content[i-1] != '\n') {
-		return false
+	if i < 0 {
+		return 0, 0, false
 	}
 	j := strings.Index(content[i:], sshEntryEndMarker)
 	if j < 0 {
-		return false
+		return 0, 0, false
 	}
 	j += i + len(sshEntryEndMarker)
 	if strings.HasPrefix(content[j:], "\r\n") {
 		j += 2
 	} else if strings.HasPrefix(content[j:], "\n") {
 		j++
+	}
+	return i, j, true
+}
+
+// sshEntryCurrent reports whether content carries the block exactly
+// as Setup writes it — the resume test: a current block is skipped,
+// a hand-edited or stale one is rewritten.
+func sshEntryCurrent(content string) bool {
+	i, j, ok := sshEntrySpan(content)
+	if !ok || (i > 0 && content[i-1] != '\n') {
+		return false
 	}
 	return content[i:j] == sshEntryBlock()
 }
@@ -143,23 +156,14 @@ func sshEntryCurrent(content string) bool {
 // its own line, and the file keeps its missing last newline rather
 // than gaining one before the block.
 func replaceSSHEntry(content, block string) string {
-	i := strings.Index(content, sshEntryBeginMarker)
-	if i >= 0 {
-		if j := strings.Index(content[i:], sshEntryEndMarker); j >= 0 {
-			j += i + len(sshEntryEndMarker)
-			if strings.HasPrefix(content[j:], "\r\n") {
-				j += 2
-			} else if strings.HasPrefix(content[j:], "\n") {
-				j++
-			}
-			// a hand file that glued the marker to its last line
-			// keeps that line; the block starts on its own
-			sep := ""
-			if i > 0 && content[i-1] != '\n' {
-				sep = "\n"
-			}
-			return content[:i] + sep + block + content[j:]
+	if i, j, ok := sshEntrySpan(content); ok {
+		// a hand file that glued the marker to its last line
+		// keeps that line; the block starts on its own
+		sep := ""
+		if i > 0 && content[i-1] != '\n' {
+			sep = "\n"
 		}
+		return content[:i] + sep + block + content[j:]
 	}
 	if content == "" {
 		return block

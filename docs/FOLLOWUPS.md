@@ -71,6 +71,14 @@ is data, and this is an answer in words").
 Each item is out of scope for the Setup act by ADR-0007's decision;
 none is lost, and each names where it lands when taken up.
 
+### Ongoing dashboard (status, lease, kill in the GUI)
+
+The wizard ends at the agent window; it is not a control surface —
+status, lease and kill stay the CLI's, in the wording they already
+have (ADR-0007's rejected "ongoing dashboard"). When taken up, the
+dashboard lands in the GUI the Setup pages establish — buttons beside
+the same truths the CLI words, never a second wording family.
+
 ### Business SSO (server-side first)
 
 The wizard's authenticate step sits behind one seam so an SSO method
@@ -100,3 +108,21 @@ The binary bakes `https://demo.zert.no` as the default host
 (`--host`/`$ZERT_HOST` remain hidden escapes). `demo` reads interim
 for a business market; when the production or per-tenant host story
 settles, the rename is a one-line constant change plus a release.
+
+### Local-hermes ssh-backend automation
+
+Setup writes the way into the VM — the stable-name entry — and leaves
+the author's own local-hermes topology (`~/.hermes/.env` writing)
+unautomated: the VM already ships its agent configured and keyed, so
+the Customer needs none of it (ADR-0007's rejected option). It stays
+a CLI path; if ever taken up it lands as a developer-side CLI
+convenience, never on the Setup surface.
+
+### Second agent in the catalog
+
+The design keeps a one-entry seam: the pinned tested pair — one
+agent, one Desktop (`setup_desktop.go`'s pins, in lockstep with the
+server template) — and only the hermes pair ships. A second agent in
+the catalog lands as a second pin beside the first when taken up: a
+release act on both sides of the new pair, the same lockstep law the
+first pin already carries.

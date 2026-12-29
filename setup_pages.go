@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"html"
 )
 
@@ -9,8 +10,11 @@ import (
 // (ADR-0001) carried to the browser whole (ADR-0007), one wording
 // family with the terminal, no raw ids, no implementation names — the
 // machine's words (the stdin protocol, engines, hosts) never render.
-// The words live here, spelled once, at the family's one home; later
-// steps extend this file, they do not fork it.
+// The pages' words live here, spelled once; the way-forwards the
+// terminal renders too (setupEntryWay, setupQuotaWay) live at the
+// wordings' one home (wording.go, ADR-0001's letter), and the pages
+// compose from them. Later steps extend these files, they do not fork
+// them.
 
 // setupOpenedNote is the terminal's one line once the browser has
 // taken over (#47's story: the terminal must not scare the Customer
@@ -48,14 +52,15 @@ const (
 	// registered again.
 	setupKeyAlready = "This computer's key is already with your account."
 
-	// setupEntryFact and setupEntryWay word the stable-name entry
-	// step's broken outcome (#51): the fact in the family's voice —
-	// the machine's own reason (paths, permissions) is machine-speak
-	// the family bans, so it never renders — and the emergency exit
-	// every broken step offers (ADR-0007): the terminal Entry needs
-	// no preparation.
+	// setupEntryFact words the stable-name entry step's broken outcome
+	// (#51): the fact in the family's voice — the machine's own reason
+	// (paths, permissions) is machine-speak the family bans, so it
+	// never renders. The emergency exit every broken step offers
+	// (ADR-0007) rides beside it as the way forward, spelled once at
+	// the wordings' home (wording.go's setupEntryWay) because the
+	// terminal renders it too: the terminal Entry needs no
+	// preparation.
 	setupEntryFact = "zert couldn't prepare the way into your machine."
-	setupEntryWay  = "You can still get in from the terminal: zert vm."
 )
 
 // The ensure step's sentences (#52) — the door's own story family
@@ -78,14 +83,6 @@ const (
 	// the ask answered and the machine is there, running.
 	setupEnsureReady = "Your VM is ready."
 
-	// setupQuotaWay mirrors the door's own way forward (door.go's
-	// quota couplet: `zert ls lists your VMs · zert kill <id> (or zert
-	// kill all) frees a slot`) in the page's family — the same way
-	// forward, its id clause left at the terminal, because no raw id
-	// renders on any page, and the way back into the act named: the
-	// Customer is in a browser, not at a prompt.
-	setupQuotaWay = "In your terminal, zert ls lists your VMs and zert kill all frees a slot. Then start zert setup again."
-
 	// setupEnsureFailed words the ask that did not answer — the fact
 	// alone, never the engine's own reason: the door's errors can
 	// carry addresses and ids the page's law forbids, so the page
@@ -93,18 +90,42 @@ const (
 	setupEnsureFailed = "Preparing your VM didn't work."
 )
 
-// setupWentWrongNotice words the outcome the engine words itself
-// (error: <reason>): the fact in the family's voice, with the engine's
-// reason riding beside it when it gave one. The reason is the one
-// fragment of a page that is not the family's own words, so it is
-// neutralized here, where it enters the family — sanitized against
-// control runes and escaped for the page — and every page renders its
-// notice as trusted family text.
-func setupWentWrongNotice(reason string) string {
+// setupWentWrong words the outcome an engine words itself: the fact in
+// the family's voice — what didn't work, named by the step that calls
+// — with the reason that earned it riding beside when the server
+// itself worded one (theServerReason decides; the login engine's own
+// error: word and the register engine's server-worded refusal are the
+// two that ride). The reason is the one fragment of a page that is
+// not the family's own words, so it is neutralized here, where it
+// enters the family — sanitized against control runes and escaped for
+// the page — and every page renders its notice as trusted family
+// text.
+func setupWentWrong(what, reason string) string {
 	if reason == "" {
-		return "Logging in didn't work."
+		return what + " didn't work."
 	}
-	return "Logging in didn't work: " + html.EscapeString(sanitize(reason)) + "."
+	return what + " didn't work: " + html.EscapeString(sanitize(reason)) + "."
+}
+
+// theServerReason says the reason an error carries when the server
+// itself worded it — a refusal's fact or an api detail, the same
+// words the quota page and the login engine's error: word already
+// ride beside the family's facts — and nothing otherwise: the
+// machine's own reasons (a transport error names the full address it
+// dialled) are machine-speak the page's law bans, so they never
+// render — the ensure step's own discipline (setupEnsureFailed never
+// renders the door's reason), carried to every engine the key step
+// calls.
+func theServerReason(err error) string {
+	var r *refusal
+	if errors.As(err, &r) {
+		return r.fact
+	}
+	var a *apiError
+	if errors.As(err, &a) {
+		return a.msg
+	}
+	return ""
 }
 
 // setupPage is the one layout every page of the family renders
@@ -157,7 +178,7 @@ const setupHeading = "<h1>Set up zert</h1>\n"
 // password asked in the browser, posted to the flow's own server —
 // credentials never travel in a URL. notice, when set, is the
 // sentence the previous attempt earned — family text, neutralized
-// where it entered (setupWentWrongNotice) — rendered above the form.
+// where it entered (setupWentWrong) — rendered above the form.
 func setupFormPage(notice string) string {
 	body := setupHeading +
 		"<p>" + setupAskIntro + "</p>\n"
@@ -188,28 +209,24 @@ func setupStoredAccountPage(email string) string {
 	return setupPage(body)
 }
 
-// setupKeyWentWrong words the key step's refusal the way the ask
-// words the login engine's own failure: the fact in the family's
-// voice, the reason that earned it riding beside — sanitized and
-// escaped here, where it enters the family.
-func setupKeyWentWrong(reason string) string {
-	if reason == "" {
-		return "Preparing this computer didn't work."
-	}
-	return "Preparing this computer didn't work: " + html.EscapeString(sanitize(reason)) + "."
+// setupTryAgain is the family's retry form — one button riding the
+// flow's own route — the shape every refusal page offers: the way
+// back into the step that refused, wherever the flow continues.
+func setupTryAgain(action string) string {
+	return "<form method=\"post\" action=\"" + action + "\">\n" +
+		"<button type=\"submit\">Try again</button>\n" +
+		"</form>\n"
 }
 
 // setupKeyFailedPage words the key step's refusal: the family's fact
-// with the reason riding beside it (setupKeyWentWrong), and the retry
-// one press away, riding the flow's own /continue — the pattern the
-// entry step's refusal set (#51): the step runs again wherever the
-// flow continues.
+// with the reason riding beside it when the server worded one
+// (setupWentWrong), and the retry one press away, riding the flow's
+// own /continue — the pattern the entry step's refusal set (#51): the
+// step runs again wherever the flow continues.
 func setupKeyFailedPage(notice string) string {
 	body := setupHeading +
 		"<p>" + notice + "</p>\n" +
-		"<form method=\"post\" action=\"/continue\">\n" +
-		"<button type=\"submit\">Try again</button>\n" +
-		"</form>\n"
+		setupTryAgain("/continue")
 	return setupPage(body)
 }
 
@@ -220,9 +237,7 @@ func setupEntryNotWrittenPage() string {
 	body := setupHeading +
 		"<p>" + setupEntryFact + "</p>\n" +
 		"<p>" + setupEntryWay + "</p>\n" +
-		"<form method=\"post\" action=\"/continue\">\n" +
-		"<button type=\"submit\">Try again</button>\n" +
-		"</form>\n"
+		setupTryAgain("/continue")
 	return setupPage(body)
 }
 
@@ -286,9 +301,7 @@ func setupQuotaRest(fact string) string {
 // own reason (its errors can carry what the page's law forbids).
 func setupEnsureFailedBody() string {
 	return "<p>" + setupEnsureFailed + "</p>\n" +
-		"<form method=\"post\" action=\"/ensure\">\n" +
-		"<button type=\"submit\">Try again</button>\n" +
-		"</form>\n"
+		setupTryAgain("/ensure")
 }
 
 // setupEnsureFailedRest completes the streamed page the ask did not
@@ -311,6 +324,12 @@ const (
 	setupDesktopAsk = "Now zert installs the agent's app on this computer — this can take a few minutes."
 
 	setupDesktopFailed = "The download didn't work — check this computer's internet connection, then try again."
+
+	// setupDesktopInstallFailed words the install's own failure — a
+	// mount that refuses, a copy that cannot land: the machine's
+	// trouble, not the network's, so the sentence blames nothing the
+	// Customer cannot act on — the retry is the whole way forward.
+	setupDesktopInstallFailed = "Installing the agent's app didn't work — try again."
 )
 
 // The handover step's sentences (#54) — the done state is the agent
@@ -385,9 +404,7 @@ func setupHandoverFailedPage(fact, action string) string {
 	body := setupHeading +
 		"<p>" + fact + "</p>\n" +
 		"<p>" + setupEntryWay + "</p>\n" +
-		"<form method=\"post\" action=\"" + action + "\">\n" +
-		"<button type=\"submit\">Try again</button>\n" +
-		"</form>\n"
+		setupTryAgain(action)
 	return setupPage(body)
 }
 

@@ -80,6 +80,18 @@ func desktopLaunchArgs(target string) []string {
 	return []string{"--connect", target}
 }
 
+// desktopLaunchPath is the installed build's own executable on this
+// computer: the artifact itself where an AppImage runs from where it
+// sits, the bundle's inner binary on a Mac — a bundle is a folder, not
+// a program, and a DMG is a disk image, not an app; the launch points
+// at what the OS can start.
+func desktopLaunchPath(dir string) string {
+	if desktopOS == "darwin" {
+		return filepath.Join(dir, desktopAppName, "Contents", "MacOS", strings.TrimSuffix(desktopAppName, ".app"))
+	}
+	return filepath.Join(dir, desktopArtifactName())
+}
+
 // launchDesktop starts the installed agent's app pointed at the stable
 // name. The wizard does not wait: the Desktop outlives the act — its
 // window is the done state, and the wizard ends while it opens. A
@@ -90,7 +102,7 @@ func launchDesktop() error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(filepath.Join(dir, desktopArtifactName()), desktopLaunchArgs(stableName)...)
+	cmd := exec.Command(desktopLaunchPath(dir), desktopLaunchArgs(stableName)...)
 	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	return cmd.Start()
 }

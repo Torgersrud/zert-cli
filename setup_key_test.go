@@ -243,6 +243,66 @@ func TestResumingSkipsRegistrationWhenTheAccountAlreadyHoldsThisKey(t *testing.T
 	}
 }
 
+// TestCredentialTroubleMidActIsAPlainRetryNeverADeadTab pins the
+// in-flow law the wizard's surface demands (#50, ADR-0007): credential
+// trouble that finds the act already past the ask — a store that went
+// unreadable as the engine finished, a stored host the laptop refuses
+// — is answered on the page, in the family's plain words with the
+// retry, and the tab stays alive; the terminal's own os.Exit answer
+// (requireLogin's) belongs to the terminal commands that own it, never
+// to a flow whose Customer is in a browser.
+func TestCredentialTroubleMidActIsAPlainRetryNeverADeadTab(t *testing.T) {
+	for name, tc := range map[string]struct {
+		stage func(t *testing.T)
+		drive func(t *testing.T, pageURL string) string
+	}{
+		"the store went unreadable as the engine finished": {
+			stage: func(t *testing.T) { t.Setenv("FAKE_LOGIN_CORRUPT", "1") },
+			// the trouble finds the act mid-flow: the engine said ok,
+			// and the store it left behind is unreadable
+			drive: func(t *testing.T, pageURL string) string {
+				return submitForm(t, pageURL, "/authenticate", theCustomerPair())
+			},
+		},
+		"the stored host is one the laptop refuses": {
+			stage: func(t *testing.T) {
+				if err := saveCredentials(&Credentials{Host: "http://example.com", Email: "bob@example.com", Token: testToken}); err != nil {
+					t.Fatal(err)
+				}
+			},
+			drive: func(t *testing.T, pageURL string) string {
+				return submitForm(t, pageURL, "/continue", nil)
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			openerLog, _ := fakeSetupEnv(t)
+			tc.stage(t)
+			done := runWizard(t, io.Discard)
+			pageURL := openerArg(t, openerLog, 1)
+
+			body := tc.drive(t, pageURL)
+			for _, want := range []string{
+				"Preparing this computer didn't work.",
+				">Try again<",
+			} {
+				if !strings.Contains(body, want) {
+					t.Fatalf("mid-act credential trouble must say %q with the retry, got:\n%s", want, body)
+				}
+			}
+			select {
+			case err := <-done:
+				t.Fatalf("mid-act credential trouble must not end the flow, got %v", err)
+			case <-time.After(300 * time.Millisecond):
+			}
+			// the tab is alive: the flow still serves its pages
+			if alive := fetchPage(t, pageURL); !strings.Contains(alive, "Set up zert") {
+				t.Fatalf("the tab must stay alive — a dead tab is the os.Exit the wizard must never take, got:\n%s", alive)
+			}
+		})
+	}
+}
+
 // TestTheKeySteppersRefusalIsPlainWordsAndARetry pins the
 // nothing-fails-silently law at the key step (#50/#47): a
 // registration the server refuses renders as the family's fact with

@@ -39,7 +39,10 @@ import (
 // status ($FAKE_LOGIN_EXIT) — and on `ok` it models the engine's
 // persist-on-ok contract, storing the pair's email under a token the
 // way `zert login --stdin` stores it, which is what makes an abandoned
-// wizard resume past the step.
+// wizard resume past the step. $FAKE_LOGIN_CORRUPT models the store
+// that went unreadable as the engine finished: the ok that lands on a
+// credentials file no reader can parse — the mid-act credential
+// trouble the key step must answer with a page, never a dead tab.
 const loginEngineScript = `#!/bin/sh
 printf '%s\n' "ARGS $*" >> "$FAKE_LOGIN_LOG"
 IFS= read -r email
@@ -48,9 +51,13 @@ printf 'EMAIL %s\n' "$email" >> "$FAKE_LOGIN_LOG"
 printf 'PASSWORD %s\n' "$password" >> "$FAKE_LOGIN_LOG"
 word="${FAKE_LOGIN_WORD:-ok}"
 printf '%s\n' "$word"
-if [ "$word" = ok ]; then
+if [ "$word" = ok ] && [ -z "${FAKE_LOGIN_CORRUPT:-}" ]; then
 	mkdir -p "${XDG_CONFIG_HOME:?}/zert"
 	printf 'host = %s\nemail = %s\ntoken = %s\n' "${ZERT_HOST:-https://demo.zert.no}" "$email" "${FAKE_LOGIN_TOKEN:-tok-setup}" > "${XDG_CONFIG_HOME:?}/zert/credentials"
+fi
+if [ "$word" = ok ] && [ -n "${FAKE_LOGIN_CORRUPT:-}" ]; then
+	mkdir -p "${XDG_CONFIG_HOME:?}/zert"
+	printf 'not a credentials file at all\n' > "${XDG_CONFIG_HOME:?}/zert/credentials"
 fi
 exit "${FAKE_LOGIN_EXIT:-0}"
 `
@@ -691,6 +698,28 @@ func setupFlowPages(t *testing.T) map[string]string {
 	runWizard(t, io.Discard)
 	openerAsk++
 	pages["agent's app would not open"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/ready", nil)
+	// the key step's machine-reason refusals (#50's wording law, the
+	// ensure step's own discipline): a door that cannot be reached, and
+	// a key wire the transport loses mid-act — each renders the
+	// family's fact alone, for the network's own reason names the full
+	// address, and no raw address renders on any page
+	dead := newFakeServer(t)
+	deadURL := dead.URL
+	dead.Close()
+	if err := saveCredentials(&Credentials{Host: deadURL, Email: "bob@example.com", Token: testToken}); err != nil {
+		t.Fatal(err)
+	}
+	runWizard(t, io.Discard)
+	openerAsk++
+	pages["key door unreachable"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/continue", nil)
+	fs.pubkey = strptr("ssh-ed25519 AAAATheOldLaptopsKey old-laptop")
+	fs.keyPostDead = true
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
+		t.Fatal(err)
+	}
+	runWizard(t, io.Discard)
+	openerAsk++
+	pages["key register unreachable"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/continue", nil)
 	return pages
 }
 

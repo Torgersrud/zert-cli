@@ -63,11 +63,18 @@ func cmdSetup(args []string) error {
 // can be closed, and serve until the flow completes or the terminal
 // that started it goes away (ctx). The pages a request answers with
 // are the flow's whole contract — the suite drives exactly this seam,
-// the way the pages drive it.
+// the way the pages drive it. A laptop already set up (#55) never gets
+// here: returning is the same one act, straight to the handover, with
+// no pages to serve.
 func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 	fs := newFlagSet("setup") // the wizard asks nothing; no page asks for an address
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	// the already-set-up laptop: the same one act, straight to its end
+	// — the handover, the terminal its one surface
+	if alreadySetUp() {
+		return setupFastPath(stderr)
 	}
 	// loopback alone: the pages serve this machine and nothing else
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

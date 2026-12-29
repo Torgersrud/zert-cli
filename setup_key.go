@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -101,22 +102,41 @@ func (w *wizard) prepareKey(rw http.ResponseWriter, email string) {
 func ensureSetupKey() (string, error) {
 	setupKeyMu.Lock()
 	defer setupKeyMu.Unlock()
+	// the key a previous act made is the key this act registers
+	if line, err := storedSetupPubKey(); err == nil {
+		return line, nil
+	}
 	dir, err := zertConfigDir()
 	if err != nil {
 		return "", err
 	}
-	privPath := filepath.Join(dir, setupKeyFile)
-	pubPath := filepath.Join(dir, setupKeyPub)
-	if line, err := os.ReadFile(pubPath); err == nil {
-		if _, err := os.Stat(privPath); err == nil {
-			if s := strings.TrimSpace(string(line)); s != "" {
-				return s, nil
-			}
-		}
-	}
 	// a pair that is half missing is made whole: a public line whose
 	// private half is gone can reach no machine
-	return writeSetupKeyPair(dir, privPath, pubPath)
+	return writeSetupKeyPair(dir, filepath.Join(dir, setupKeyFile), filepath.Join(dir, setupKeyPub))
+}
+
+// storedSetupPubKey is the read half of the key step's persistence:
+// the public line this laptop's dedicated pair already carries under
+// the CLI's own roof, both halves present, without making anything.
+// The fast path's question (#55) may not write, and the key step's
+// own resume test lives here: a pair that is half missing or empty is
+// no key at all.
+func storedSetupPubKey() (string, error) {
+	dir, err := zertConfigDir()
+	if err != nil {
+		return "", err
+	}
+	line, err := os.ReadFile(filepath.Join(dir, setupKeyPub))
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(filepath.Join(dir, setupKeyFile)); err != nil {
+		return "", err
+	}
+	if s := strings.TrimSpace(string(line)); s != "" {
+		return s, nil
+	}
+	return "", fmt.Errorf("the stored public key line is empty")
 }
 
 // writeSetupKeyPair makes the dedicated pair and stores it in

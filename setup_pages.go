@@ -337,10 +337,18 @@ const (
 	// own reason is machine-speak the family bans, so it never renders.
 	setupHandoverWouldNotOpen = "zert couldn't open the agent's app."
 
-	// setupHandoverDone is the act's closing line: the done state is
-	// the agent's window, so the page points there and offers nothing
-	// to launch — no completion screen, no leftover step.
-	setupHandoverDone = "The agent's app is opening — its window is the end of Setup. You can close this page."
+	// setupHandoverDone words the done state's one truth, the sentence
+	// both spellings of the act end on — the page's closing line and
+	// the returning act's terminal line (#55): the agent's window is
+	// the done state, so the words point there and offer nothing to
+	// launch — no completion screen, no leftover step.
+	setupHandoverDone = "The agent's app is opening — its window is the end of Setup."
+
+	// setupHandoverDonePageNote is the page spelling's own half of the
+	// closing line: the browser's page is the one leftover the
+	// Customer can close once the window is opening. The terminal
+	// spelling ends on the truth alone.
+	setupHandoverDonePageNote = " You can close this page."
 )
 
 // setupDesktopPage is the Desktop-install step's offer: one button
@@ -387,5 +395,5 @@ func setupHandoverFailedPage(fact, action string) string {
 // the agent's window, so the page points at it and offers nothing to
 // launch — no completion screen, no leftover step.
 func setupHandoverDonePage() string {
-	return setupPage(setupHeading + "<p>" + setupHandoverDone + "</p>\n")
+	return setupPage(setupHeading + "<p>" + setupHandoverDone + setupHandoverDonePageNote + "</p>\n")
 }

@@ -218,6 +218,11 @@ func TestResumingSkipsRegistrationWhenTheAccountAlreadyHoldsThisKey(t *testing.T
 	}
 	// the account now holds this laptop's key
 	fs.pubkey = strptr(theStoredPubKeyLine(t))
+	// the laptop is one leg short of set-up (#55) — the managed entry
+	// went stale — so the resumed act still opens the wizard: the page
+	// this test pins is the key step's skip, which needs every other
+	// leg standing
+	staleTheManagedEntry(t)
 	// act two: the resumed act continues as the stored account
 	done = runWizard(t, io.Discard)
 	pageURL = openerArg(t, openerLog, 2)

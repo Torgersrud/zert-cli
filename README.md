@@ -119,7 +119,8 @@ The bare `zert` answer names the commands that matter; these are the rest:
 ## Configuration
 
 - Credentials live in `~/.config/zert/credentials`
-- Server host resolution: `--host` flag > `$ZERT_HOST` > stored credentials.
+- Server host resolution: `--host` flag > `$ZERT_HOST` > stored
+  credentials > the baked default (`https://demo.zert.no`).
 - `$ZERT_TUNNEL_TOKEN` is an internal handoff used by the hidden
   `zert tunnel` ProxyCommand child — you never set it yourself.
 

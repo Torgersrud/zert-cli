@@ -40,6 +40,22 @@ func TestCheckHost(t *testing.T) {
 	}
 }
 
+// TestTheBakedHostIsTheDemoServer pins the binary's own server (#48):
+// the default host a fresh laptop reaches with nothing set and nothing
+// stored is demo's — the interim name, the rename already recorded in
+// docs/FOLLOWUPS.md — and it must clear the same https enforcement as
+// any host a Customer could type: checkHost takes it unchanged, with
+// no --insecure and no loopback exception to lean on.
+func TestTheBakedHostIsTheDemoServer(t *testing.T) {
+	if defaultHost != "https://demo.zert.no" {
+		t.Fatalf("the binary carries its server: want %q, got %q", "https://demo.zert.no", defaultHost)
+	}
+	got, err := checkHost(defaultHost)
+	if err != nil || got != defaultHost {
+		t.Fatalf("the baked host must clear https enforcement unchanged: got %q, err %v", got, err)
+	}
+}
+
 func TestCheckHostAllowInsecure(t *testing.T) {
 	got, err := checkHostAllowInsecure("http://a.example", true)
 	if err != nil || got != "http://a.example" {

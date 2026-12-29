@@ -142,7 +142,7 @@ func cmdLogin(args []string) error {
 		}
 	}
 	if *host == "" {
-		return loginFail(*useStdin, errors.New("no server: pass --host or set ZERT_HOST"))
+		*host = defaultHost
 	}
 	normalized, err := checkHostAllowInsecure(*host, *insecure)
 	if err != nil {

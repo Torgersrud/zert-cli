@@ -95,31 +95,68 @@ func launchDesktop() error {
 	return cmd.Start()
 }
 
-// handoverStep is the flow's done state (#54) — the one call the act
-// ends through (the already-set-up laptop's fast path, #55, rides it):
-// the gate pre-check once, then the Desktop launched at the stable
-// name, then the act ends — success is the agent window itself, no
-// completion screen. A degraded path words its fact with the terminal
-// Entry offered and the retry on the page: the gate's refusal and the
-// unreachable machine re-check through /ready (the machine is ensured;
-// the steps that follow the ensure ask run again), a Desktop that
-// would not open retries through /desktop (the install step owns
+// handoverResult is how the handover ended — the one answer both
+// spellings of the act render (the wizard's pages, the already-set-up
+// laptop's terminal, #55), so the step's truths are spelled once
+// (setup_pages.go) and only the rendering belongs to each surface.
+type handoverResult int
+
+const (
+	// handoverOpened: the Desktop launched at the stable name — the
+	// agent's window is the done state.
+	handoverOpened handoverResult = iota
+
+	// handoverVMUnreachable: the machine never answered the pre-check —
+	// an unreachable machine has refused nothing.
+	handoverVMUnreachable
+
+	// handoverAgentOutOfDate: the machine answered, the agent on it did
+	// not serve the tested pair's pin.
+	handoverAgentOutOfDate
+
+	// handoverAppWouldNotOpen: the gate passed, the app would not open.
+	handoverAppWouldNotOpen
+)
+
+// handover is the act's one ending (#54): the gate pre-checked once,
+// then the Desktop launched at the stable name. Every spelling of the
+// act ends through it — the wizard's last step renders the outcome as
+// pages, the already-set-up laptop's fast path (#55) renders it on the
+// terminal — the act is one act either way.
+func handover() handoverResult {
+	reached, ok := gatePrecheck()
+	if !reached {
+		return handoverVMUnreachable
+	}
+	if !ok {
+		return handoverAgentOutOfDate
+	}
+	if err := launchDesktop(); err != nil {
+		return handoverAppWouldNotOpen
+	}
+	return handoverOpened
+}
+
+// handoverStep is the flow's done state (#54) — the wizard's rendering
+// of the handover: the gate pre-check once, then the Desktop launched
+// at the stable name, then the act ends — success is the agent window
+// itself, no completion screen. A degraded path words its fact with the
+// terminal Entry offered and the retry on the page: the gate's refusal
+// and the unreachable machine re-check through /ready (the machine is
+// ensured; the steps that follow the ensure ask run again), a Desktop
+// that would not open retries through /desktop (the install step owns
 // putting the app on the computer, and a fresh install replaces a
 // broken one). Never silence, never a dead end.
 func (w *wizard) handoverStep(rw http.ResponseWriter) {
-	reached, ok := gatePrecheck()
-	if !reached {
+	switch handover() {
+	case handoverVMUnreachable:
 		renderPage(rw, setupHandoverFailedPage(setupHandoverUnreachable, "/ready"))
-		return
-	}
-	if !ok {
+	case handoverAgentOutOfDate:
 		renderPage(rw, setupHandoverFailedPage(setupHandoverGateRefused, "/ready"))
-		return
-	}
-	if err := launchDesktop(); err != nil {
+	case handoverAppWouldNotOpen:
 		renderPage(rw, setupHandoverFailedPage(setupHandoverWouldNotOpen, "/desktop"))
-		return
+	case handoverOpened:
+		renderPage(rw, setupHandoverDonePage())
+		w.stepComplete()
 	}
-	renderPage(rw, setupHandoverDonePage())
-	w.stepComplete()
 }

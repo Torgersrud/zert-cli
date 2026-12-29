@@ -77,6 +77,39 @@ func fakeSetupEnv(t *testing.T) (openerLog, loginLog string) {
 	return openerLog, loginLog
 }
 
+// asyncChildLogDir is a temp dir for a log an unwaited child appends
+// to. The Desktop's launch does not wait — the app outlives the act
+// (#54's law) — so the stub's one write can land while the test's
+// cleanup is already removing the tree: an append recreates its log
+// file mid-removal, the shape behind the suite's occasional
+// "unlinkat: directory not empty" on full-suite runs (the unwaited
+// child is the Desktop's stub alone; every other stub child — the
+// opener, the login engine, the probe's ssh — is waited). The removal
+// retries, bounded: the child's writes are done in milliseconds, and
+// the retry turns the race into a beat of patience instead of a
+// flaked test.
+func asyncChildLogDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "zert-unwaited-child-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for attempt := 0; ; attempt++ {
+			err := os.RemoveAll(dir)
+			if err == nil {
+				return
+			}
+			if attempt >= 100 { // ~2s of 20ms beats, then the leak is said, not hidden
+				t.Errorf("the unwaited child's log dir %s never settled: %v", dir, err)
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	})
+	return dir
+}
+
 // fakeSetupEnvWithDoor is fakeSetupEnv plus the fake door the key step
 // speaks to in-process (#50): newFakeServer serves the account the
 // step reads (/v1/me) and the key-register engine's endpoint
@@ -107,7 +140,7 @@ func fakeSetupEnvWithDoor(t *testing.T) (openerLog, loginLog string, fs *fakeSer
 	probePath := fakeStubExec(t, "fake-probe-ssh", probeSSHScript)
 	t.Cleanup(func() { sshPath = "ssh" })
 	sshPath = probePath
-	t.Setenv("FAKE_DESKTOP_LOG", filepath.Join(t.TempDir(), "desktop.log"))
+	t.Setenv("FAKE_DESKTOP_LOG", filepath.Join(asyncChildLogDir(t), "desktop.log"))
 	fs = newFakeServer(t)
 	t.Setenv("ZERT_HOST", fs.URL)
 	return openerLog, loginLog, fs
@@ -567,12 +600,21 @@ func setupFlowPages(t *testing.T) map[string]string {
 	pages["key refused"] = submitForm(t, openerArg(t, openerLog, 3), "/continue", nil)
 	fs.keyPostFail = 0
 	fs.pubkey = strptr(theStoredPubKeyLine(t))
+	// the laptop is one leg short of set-up (#55) — the managed entry
+	// went stale — so this act still opens the wizard: the page it pins
+	// is the key step's skip, which needs every other leg standing, and
+	// the act itself repairs the entry on its way to the flow's end
+	staleTheManagedEntry(t)
 	done = runWizard(t, io.Discard)
 	pages["key already"] = submitForm(t, openerArg(t, openerLog, 4), "/continue", nil)
 	submitForm(t, openerArg(t, openerLog, 4), "/ready", nil) // carry past the ensure step (#52)
 	awaitDone(t, done)
 	// the resumed act: the stored account's entry, its switch path,
-	// and the page continuing as it lands on
+	// and the page continuing as it lands on. The act above left the
+	// laptop set up (#55 — the fake now answers this laptop's key, the
+	// entry is current, the app installed), so the wizard meets it
+	// only after one leg goes stale again.
+	staleTheManagedEntry(t)
 	done = runWizard(t, io.Discard)
 	pageURL = openerArg(t, openerLog, 5)
 	pages["stored account"] = fetchPage(t, pageURL)

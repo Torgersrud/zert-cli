@@ -33,11 +33,20 @@ const (
 	setupUnprovisionedFact = "Your account isn't fully set up."
 	setupUnprovisionedWay  = "Contact whoever invited you — they can finish setting it up."
 
-	// setupContinueIntro words where a finished sign-in lands today:
-	// authentication is the flow's last step in this build. The
-	// steps that follow (#50–#53) replace this sentence with their
-	// own pages.
+	// setupContinueIntro words where the finished steps land today:
+	// the stable-name entry (#51) is the last step this build runs.
+	// The steps that follow it replace this sentence with their own
+	// pages.
 	setupContinueIntro = "That's as far as this version of Setup goes — the steps that follow arrive with an update."
+
+	// setupEntryFact and setupEntryWay word the stable-name entry
+	// step's broken outcome (#51): the fact in the family's voice —
+	// the machine's own reason (paths, permissions) is machine-speak
+	// the family bans, so it never renders — and the emergency exit
+	// every broken step offers (ADR-0007): the terminal Entry needs
+	// no preparation.
+	setupEntryFact = "zert couldn't prepare the way into your machine."
+	setupEntryWay  = "You can still get in from the terminal: zert vm."
 )
 
 // setupWentWrongNotice words the outcome the engine words itself
@@ -122,13 +131,27 @@ func setupStoredAccountPage(email string) string {
 	return setupPage(body)
 }
 
-// setupContinuePage is where a finished sign-in lands — and the slot
+// setupContinuePage is where the finished steps land — and the slot
 // the steps that follow (#50–#53) take over: today the flow ends
-// here, and the page says so in the family's words.
+// here after the stable-name entry (#51), and the page says so in the
+// family's words.
 func setupContinuePage(email string) string {
 	body := setupHeading +
 		"<p>Logged in as " + html.EscapeString(email) + ".</p>\n" +
 		"<p>" + setupContinueIntro + "</p>\n"
+	return setupPage(body)
+}
+
+// setupEntryNotWrittenPage words the entry step's broken outcome: the
+// fact plainly, the terminal Entry as the way in that still works, and
+// the retry — the step runs again wherever the flow continues.
+func setupEntryNotWrittenPage() string {
+	body := setupHeading +
+		"<p>" + setupEntryFact + "</p>\n" +
+		"<p>" + setupEntryWay + "</p>\n" +
+		"<form method=\"post\" action=\"/continue\">\n" +
+		"<button type=\"submit\">Try again</button>\n" +
+		"</form>\n"
 	return setupPage(body)
 }
 

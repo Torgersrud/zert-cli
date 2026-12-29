@@ -157,15 +157,16 @@ func desktopInstall(ctx context.Context) error {
 // desktopStep is the Desktop-install step's entry (#53): a computer
 // that already has the pinned build completes the step at once —
 // resuming skips the download — and a computer without it meets the
-// offer. The step after this one (#54's handover) takes over where
-// the flow completes today.
-func (w *wizard) desktopStep(rw http.ResponseWriter, email string) {
+// offer. keyNotes are the key step's sentences (#50), carried onto
+// whichever page this act lands on. The step after this one (#54's
+// handover) takes over where the flow completes today.
+func (w *wizard) desktopStep(rw http.ResponseWriter, email string, keyNotes ...string) {
 	if desktopIsInstalled() {
-		renderPage(rw, setupContinuePage(email))
+		renderPage(rw, setupContinuePage(email, keyNotes...))
 		w.stepComplete()
 		return
 	}
-	renderPage(rw, setupDesktopPage(""))
+	renderPage(rw, setupDesktopPage("", keyNotes...))
 }
 
 // installDesktop is the step's one action: put the pinned build on

@@ -39,6 +39,21 @@ const (
 	// sentence with its own page.
 	setupContinueIntro = "That's as far as this version of Setup goes — the steps that follow arrive with an update."
 
+	// The key step's sentences (#50) — the one-laptop law (ADR-0005)
+	// in the Customer's words, and never the word keygen or any
+	// implementation name.
+	setupKeyMade = "zert made a key for this computer and added it to your account."
+
+	// setupKeyDisplaced words what registering this computer's key did
+	// to the laptop before it: signed it out, at once, no confirm
+	// anywhere — never a silent surprise (#47's story 12).
+	setupKeyDisplaced = "Your old laptop was signed out so this one could take its place."
+
+	// setupKeyAlready words the resumed act's skip: the account
+	// already holds this very computer's key, so nothing is
+	// registered again.
+	setupKeyAlready = "This computer's key is already with your account."
+
 	// setupEntryFact and setupEntryWay word the stable-name entry
 	// step's broken outcome (#51): the fact in the family's voice —
 	// the machine's own reason (paths, permissions) is machine-speak
@@ -179,14 +194,43 @@ func setupStoredAccountPage(email string) string {
 	return setupPage(body)
 }
 
+// setupKeyWentWrong words the key step's refusal the way the ask
+// words the login engine's own failure: the fact in the family's
+// voice, the reason that earned it riding beside — sanitized and
+// escaped here, where it enters the family.
+func setupKeyWentWrong(reason string) string {
+	if reason == "" {
+		return "Preparing this computer didn't work."
+	}
+	return "Preparing this computer didn't work: " + html.EscapeString(sanitize(reason)) + "."
+}
+
 // setupContinuePage is where the finished steps land — and the slot
-// the steps that follow (#50–#53) take over: today the flow ends
-// here after the stable-name entry (#51), and the page says so in the
+// the steps that follow (#54's handover) take over: the key step's
+// notes (#50) ride here from the step that made them, the flow ends
+// after the Desktop-install step, and the page says so in the
 // family's words.
-func setupContinuePage(email string) string {
+func setupContinuePage(email string, notes ...string) string {
 	body := setupHeading +
-		"<p>Logged in as " + html.EscapeString(email) + ".</p>\n" +
-		"<p>" + setupContinueIntro + "</p>\n"
+		"<p>Logged in as " + html.EscapeString(email) + ".</p>\n"
+	for _, note := range notes {
+		body += "<p>" + note + "</p>\n"
+	}
+	body += "<p>" + setupContinueIntro + "</p>\n"
+	return setupPage(body)
+}
+
+// setupKeyFailedPage words the key step's refusal: the family's fact
+// with the reason riding beside it (setupKeyWentWrong), and the retry
+// one press away, riding the flow's own /continue — the pattern the
+// entry step's refusal set (#51): the step runs again wherever the
+// flow continues.
+func setupKeyFailedPage(notice string) string {
+	body := setupHeading +
+		"<p>" + notice + "</p>\n" +
+		"<form method=\"post\" action=\"/continue\">\n" +
+		"<button type=\"submit\">Try again</button>\n" +
+		"</form>\n"
 	return setupPage(body)
 }
 
@@ -230,11 +274,17 @@ func setupEnsureOpening(email, standing string) string {
 }
 
 // setupEnsureLanded completes the page the ask answered: the landed
-// truth every outcome shares, and the flow's continue — the steps
-// that follow (#53's Desktop install) render their own pages, so the
-// button runs them (/ready).
-func setupEnsureLanded() string {
-	return "<p>" + setupEnsureReady + "</p>\n" +
+// truth every outcome shares, the key step's sentences when the act
+// carries them (#50 — the page this act lands on says what the key
+// step did), and the flow's continue — the steps that follow (#53's
+// Desktop install) render their own pages, so the button runs them
+// (/ready).
+func setupEnsureLanded(keyNotes ...string) string {
+	body := "<p>" + setupEnsureReady + "</p>\n"
+	for _, note := range keyNotes {
+		body += "<p>" + note + "</p>\n"
+	}
+	return body +
 		"<form method=\"post\" action=\"/ready\">\n" +
 		"<button type=\"submit\">Continue</button>\n" +
 		"</form>\n" +
@@ -289,14 +339,19 @@ const (
 // setupDesktopPage is the Desktop-install step's offer: one button
 // does the download. notice, when set, is the sentence a failed
 // attempt earned — and the button becomes the retry, so a download
-// that fails is never a dead end.
-func setupDesktopPage(notice string) string {
+// that fails is never a dead end. keyNotes are the key step's
+// sentences (#50), riding the first page a fresh sign-in lands on —
+// what the key step did, or displaced, is said here too.
+func setupDesktopPage(notice string, keyNotes ...string) string {
 	button := "Install the app"
 	if notice != "" {
 		button = "Try again"
 	}
 	body := setupHeading +
 		"<p>" + setupDesktopAsk + "</p>\n"
+	for _, note := range keyNotes {
+		body += "<p>" + note + "</p>\n"
+	}
 	if notice != "" {
 		body += "<p>" + notice + "</p>\n"
 	}

@@ -22,20 +22,21 @@ import (
 // sandbox.go) with the stable name as its destination, the guest user
 // and the options vmSSHCommand spells — one spelling, not a second.
 
-// afterSignIn is where a finished sign-in lands: the steps that
-// follow authentication (#50–#53) run here, each completing into the
-// next, in the spec's order (#47) — this laptop's key, the
-// stable-name entry, the ensure ask, the Desktop install. This build
-// runs the stable-name entry and completes into the ensure step
-// (#52), which completes into the Desktop-install step (#53) that
-// ends the flow — each step doing its work now or finding it done
-// and skipping.
-func (w *wizard) afterSignIn(rw http.ResponseWriter, email string) {
+// afterSignIn is where the key step (#50) hands the flow: the steps
+// that follow it run here, each completing into the next, in the
+// spec's order (#47) — the stable-name entry, the ensure ask, the
+// Desktop install. This build runs the stable-name entry and
+// completes into the ensure step (#52), which completes into the
+// Desktop-install step (#53) that ends the flow — each step doing its
+// work now or finding it done and skipping. keyNotes are the key
+// step's sentences, carried onward so the page this act lands on says
+// what the key step did.
+func (w *wizard) afterSignIn(rw http.ResponseWriter, email string, keyNotes ...string) {
 	if err := ensureSSHEntry(); err != nil {
 		renderPage(rw, setupEntryNotWrittenPage())
 		return
 	}
-	w.ensureStep(rw, email)
+	w.ensureStep(rw, email, keyNotes...)
 }
 
 // sshEntryBeginMarker and sshEntryEndMarker fence the managed block

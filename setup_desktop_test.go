@@ -128,7 +128,6 @@ func TestTheAgentPinMirrorsTheTemplatesPin(t *testing.T) {
 // it at the app's install location.
 func TestSigningInLandsOnTheInstallOfferAndTheInstallPutsThePinnedBuildOnTheComputer(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
-	fakeDoor(t) // the sign-in's chain now carries past the ensure step (#52)
 	requests, _ := stubBuildHost(t, serveTheBuild)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -180,7 +179,6 @@ func TestSigningInLandsOnTheInstallOfferAndTheInstallPutsThePinnedBuildOnTheComp
 // app once the network lets it.
 func TestARefusedDownloadSpeaksPlainlyAndTheRetryInstallsTheApp(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
-	fakeDoor(t) // the sign-in's chain now carries past the ensure step (#52)
 	requests, rewrite := stubBuildHost(t, refuseTheBuild)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -220,7 +218,6 @@ func TestARefusedDownloadSpeaksPlainlyAndTheRetryInstallsTheApp(t *testing.T) {
 // after attempt, never a dead end.
 func TestAnUnreachableNetworkKeepsOfferingTheRetry(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
-	fakeDoor(t) // the sign-in's chain now carries past the ensure step (#52)
 	// an address nothing answers: the odd network's own shape
 	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	deadURL := dead.URL
@@ -250,8 +247,7 @@ func TestAnUnreachableNetworkKeepsOfferingTheRetry(t *testing.T) {
 // Desktop build installed never re-downloads it — the step completes
 // at once and the build host is never asked.
 func TestThePinnedBuildAlreadyOnTheComputerSkipsTheStep(t *testing.T) {
-	openerLog, _ := fakeSetupEnv(t)
-	fs := fakeDoor(t) // the continue-as chain now carries past the ensure step (#52)
+	openerLog, _, fs := fakeSetupEnvWithDoor(t) // the composed flow reads the account before the install offer (#50)
 	requests, _ := stubBuildHost(t, serveTheBuild)
 	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
@@ -288,8 +284,7 @@ func TestThePinnedBuildAlreadyOnTheComputerSkipsTheStep(t *testing.T) {
 // — the step runs — and the pinned build replaces it, leaving exactly
 // one Desktop on the computer.
 func TestAnOlderBuildDoesNotCountAndIsReplacedByThePinnedOne(t *testing.T) {
-	openerLog, _ := fakeSetupEnv(t)
-	fs := fakeDoor(t) // the continue-as chain now carries past the ensure step (#52)
+	openerLog, _, fs := fakeSetupEnvWithDoor(t) // the composed flow reads the account before the install offer (#50)
 	_, _ = stubBuildHost(t, serveTheBuild)
 	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
@@ -339,7 +334,6 @@ func TestAnOlderBuildDoesNotCountAndIsReplacedByThePinnedOne(t *testing.T) {
 // they are away.
 func TestAnAbandonedInstallStepResumesAtItsOffer(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
-	fakeDoor(t) // the sign-in's chain now carries past the ensure step (#52)
 	requests, _ := stubBuildHost(t, serveTheBuild)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -375,7 +369,6 @@ func desktopStepPages(t *testing.T) map[string]string {
 	t.Helper()
 	pages := map[string]string{}
 	openerLog, _ := fakeSetupEnv(t)
-	fakeDoor(t) // the flow's chain now carries past the ensure step (#52)
 	_, rewrite := stubBuildHost(t, refuseTheBuild)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)

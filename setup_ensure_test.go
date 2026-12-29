@@ -10,10 +10,9 @@ package main
 // nothing here re-tests it. The drives ride the flow's one seam, the
 // loopback page server, exactly the way the pages drive it: a stored
 // account continues as itself, and the flow carries into the ensure
-// step. fakeDoor is the suite's gift to the shared drives: the
-// in-process door fake at the flow's stored host, so every drive
-// whose flow now carries past this step (#51's, #53's) points its
-// ask at a fake with one line.
+// step. The door the step asks is the suite's own fake —
+// fakeSetupEnvWithDoor (#50's vocabulary) points the flow's stored
+// host at it, so the step's ask never leaves the test.
 
 import (
 	"io"
@@ -37,17 +36,6 @@ func fakeQuotaRefusal(w http.ResponseWriter, _ int) {
 // that did not answer — the 503 the door's own refusal suite shapes.
 func fakeUnansweredAsk(w http.ResponseWriter, _ int) {
 	http.Error(w, `{"detail":"the server did not answer"}`, http.StatusServiceUnavailable)
-}
-
-// fakeDoor points the flow's stored host at a fresh in-process door
-// fake — the one-line setup for every shared drive whose flow now
-// carries past the ensure step (#52), so the step's ask never leaves
-// the test.
-func fakeDoor(t *testing.T) *fakeServer {
-	t.Helper()
-	fs := newFakeServer(t)
-	t.Setenv("ZERT_HOST", fs.URL)
-	return fs
 }
 
 // continueAsStored drives the resumed act against the door fake: an

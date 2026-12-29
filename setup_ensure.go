@@ -25,10 +25,15 @@ import (
 // order (#47). The standing words render and flush while the ask is
 // in flight; the ask answers into the landed words, and the flow
 // continues on the page's button (/ready runs the steps that follow).
-// A refusal or a failed ask renders its own page and leaves the flow
-// open: the step is the ensure ask, and asking again is always the
-// same question (GLOSSARY's Ensure).
-func (w *wizard) ensureStep(rw http.ResponseWriter, email string) {
+// keyNotes are the key step's sentences (#50), carried onto the landed
+// page — the page this act lands on says what the key step did — and
+// held for the continuation past the button, the one piece of state
+// the act carries between requests (a fresh act re-derives it through
+// the key step). A refusal or a failed ask renders its own page and
+// leaves the flow open: the step is the ensure ask, and asking again
+// is always the same question (GLOSSARY's Ensure).
+func (w *wizard) ensureStep(rw http.ResponseWriter, email string, keyNotes ...string) {
+	w.keyNotes = keyNotes
 	a, err := ensureAPI()
 	if err != nil {
 		renderPage(rw, setupEnsureFailedPage())
@@ -67,28 +72,30 @@ func (w *wizard) ensureStep(rw http.ResponseWriter, email string) {
 	// flow continues on the button — the steps that follow (#53's
 	// Desktop install) render their own pages, so this response ends
 	// here and /ready runs the rest of the chain
-	io.WriteString(rw, setupEnsureLanded())
+	io.WriteString(rw, setupEnsureLanded(keyNotes...))
 }
 
 // ensure is the step's retry path: the failed ask's page offers it,
-// and the step runs again as the account stored on this computer.
+// and the step runs again as the account stored on this computer —
+// with the notes the act already carries.
 func (w *wizard) ensure(rw http.ResponseWriter, r *http.Request) {
 	email := ""
 	if c, err := loadCredentials(); err == nil {
 		email = c.Email
 	}
-	w.ensureStep(rw, email)
+	w.ensureStep(rw, email, w.keyNotes...)
 }
 
 // ready is the landed page's continue: the machine is ensured, and
 // the steps that follow (#53's Desktop install) run now, as the
-// account stored on this computer.
+// account stored on this computer, carrying the key step's notes
+// onto the pages the rest of the act lands on.
 func (w *wizard) ready(rw http.ResponseWriter, r *http.Request) {
 	email := ""
 	if c, err := loadCredentials(); err == nil {
 		email = c.Email
 	}
-	w.desktopStep(rw, email)
+	w.desktopStep(rw, email, w.keyNotes...)
 }
 
 // ensureStanding picks the standing words the page renders while the

@@ -107,3 +107,41 @@ func TestTheZertPrefixIsRetired(t *testing.T) {
 		}
 	}
 }
+
+// TestBareNonInteractiveKeepsTheUsageBytes pins the dispatcher's
+// contract with scripts (#49/#47): bare `zert` with no terminal on
+// stdin keeps answering exactly the pinned usage bytes and exiting 2 —
+// the interactive half is the only half that changed.
+func TestBareNonInteractiveKeepsTheUsageBytes(t *testing.T) {
+	t.Cleanup(func() { stdinIsInteractive = defaultStdinIsInteractive })
+	stdinIsInteractive = func() bool { return false }
+	withNoColor(t, true)
+	var err error
+	out := captureStderr(t, func() { err = bareZert() })
+	if out != usageText {
+		t.Fatalf("non-interactive bare zert must print the pinned usage bytes, got %q, want %q", out, usageText)
+	}
+	wantExitCode(t, err, 2)
+}
+
+// TestBareInteractiveStartsSetup pins the one-act-two-spellings
+// decision (#49/#47): bare `zert` on a terminal is the Setup flow
+// itself — the same pages on loopback, the same engine behind the
+// ask — not a usage answer.
+func TestBareInteractiveStartsSetup(t *testing.T) {
+	fakeTTY(t)
+	openerLog, _ := fakeSetupEnv(t)
+	errCh := make(chan error, 1)
+	go func() { errCh <- bareZert() }()
+	pageURL := openerArg(t, openerLog, 1)
+
+	if body := fetchPage(t, pageURL); !strings.Contains(body, "<h1>Set up zert</h1>") {
+		t.Fatalf("bare interactive zert must open the Setup page, got:\n%s", body)
+	}
+	if body := submitForm(t, pageURL, "/authenticate", theCustomerPair()); !strings.Contains(body, "Logged in as pat@example.com.") {
+		t.Fatalf("the bare spelling must drive the same ask, got:\n%s", body)
+	}
+	if err := awaitDone(t, errCh); err != nil {
+		t.Fatalf("bare interactive zert ended with %v", err)
+	}
+}

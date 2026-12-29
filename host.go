@@ -8,6 +8,15 @@ import (
 	"strings"
 )
 
+// defaultHost is the server the binary itself carries — the last link
+// of host resolution (the --host flag, then $ZERT_HOST, then stored
+// credentials, then here), so a fresh laptop with nothing stored and
+// nothing set reaches the real server and no surface ever asks for an
+// address. `demo` is the interim name; the rename is recorded in
+// docs/FOLLOWUPS.md. A var rather than a const for the same reason
+// httpClient is one: the login suite points it at its stub server.
+var defaultHost = "https://demo.zert.no"
+
 // checkHost validates a server URL and returns it normalized as
 // scheme://host[:port] (no path, query, fragment, or trailing slash).
 // https is always allowed; plain http only for loopback hosts.

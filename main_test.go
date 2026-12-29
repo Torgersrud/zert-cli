@@ -130,6 +130,8 @@ func TestBareNonInteractiveKeepsTheUsageBytes(t *testing.T) {
 // ask — not a usage answer.
 func TestBareInteractiveStartsSetup(t *testing.T) {
 	fakeTTY(t)
+	fs := newFakeServer(t)
+	t.Setenv("ZERT_HOST", fs.URL) // the sign-in's stored host is the door the ensure step asks
 	openerLog, _ := fakeSetupEnv(t)
 	errCh := make(chan error, 1)
 	go func() { errCh <- bareZert() }()

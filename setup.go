@@ -80,6 +80,7 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 	mux.HandleFunc("GET /signin", w.signIn)
 	mux.HandleFunc("POST /authenticate", w.authenticate)
 	mux.HandleFunc("POST /continue", w.continueAs)
+	mux.HandleFunc("POST /ensure", w.ensure)
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -111,10 +112,10 @@ type wizard struct {
 	doneOnce sync.Once
 }
 
-// stepComplete ends the flow: authentication is the last step this
-// build has (#49's tracer bullet). The steps that follow (#50–#53)
-// slot in ahead of this call — each completing into the next instead
-// of into the flow's end.
+// stepComplete ends the flow: every step this build has (#49's
+// authenticate, #52's ensure) completes into it. The steps that
+// follow (#50/#51/#53) slot in ahead of this call — each completing
+// into the next instead of into the flow's end.
 func (w *wizard) stepComplete() {
 	w.doneOnce.Do(func() { close(w.flowDone) })
 }
@@ -165,8 +166,7 @@ func (w *wizard) authenticate(rw http.ResponseWriter, r *http.Request) {
 	}
 	switch word {
 	case stdinOK:
-		renderPage(rw, setupContinuePage(email))
-		w.stepComplete()
+		w.ensureStep(rw, email)
 	case stdinBadCredentials:
 		renderPage(rw, setupFormPage(setupBadCredentials))
 	case stdinUnprovisioned:
@@ -187,8 +187,7 @@ func (w *wizard) continueAs(rw http.ResponseWriter, r *http.Request) {
 		renderPage(rw, setupFormPage(""))
 		return
 	}
-	renderPage(rw, setupContinuePage(c.Email))
-	w.stepComplete()
+	w.ensureStep(rw, c.Email)
 }
 
 // loginViaEngine is the one seam behind "produce credentials for this

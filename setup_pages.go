@@ -33,11 +33,47 @@ const (
 	setupUnprovisionedFact = "Your account isn't fully set up."
 	setupUnprovisionedWay  = "Contact whoever invited you — they can finish setting it up."
 
-	// setupContinueIntro words where a finished sign-in lands today:
-	// authentication is the flow's last step in this build. The
-	// steps that follow (#50–#53) replace this sentence with their
-	// own pages.
+	// setupContinueIntro words where the flow's finished steps land
+	// today: the steps that follow arrive with an update. Each step
+	// that lands (#52's ensure step does today) renders it after its
+	// own landed truth; the steps that follow (#50/#51/#53) replace it
+	// with their own pages.
 	setupContinueIntro = "That's as far as this version of Setup goes — the steps that follow arrive with an update."
+)
+
+// The ensure step's sentences (#52) — the door's own story family
+// (door.go's outcome stories), carried to the page whole: the standing
+// words the wait renders while the ask is in flight, spelled once here
+// so the terminal and the page cannot drift apart.
+const (
+	// setupEnsureAnswered words the wait that answers a machine already
+	// running, as it stands.
+	setupEnsureAnswered = "Entering your VM."
+
+	// setupEnsureWoken words the wait that wakes an Asleep machine.
+	setupEnsureWoken = "Waking your VM …"
+
+	// setupEnsurePlaced words the wait that places a machine for a
+	// Customer who has none.
+	setupEnsurePlaced = "Placing a VM …"
+
+	// setupEnsureReady words the landed truth every outcome shares:
+	// the ask answered and the machine is there, running.
+	setupEnsureReady = "Your VM is ready."
+
+	// setupQuotaWay mirrors the door's own way forward (door.go's
+	// quota couplet: `zert ls lists your VMs · zert kill <id> (or zert
+	// kill all) frees a slot`) in the page's family — the same way
+	// forward, its id clause left at the terminal, because no raw id
+	// renders on any page, and the way back into the act named: the
+	// Customer is in a browser, not at a prompt.
+	setupQuotaWay = "In your terminal, zert ls lists your VMs and zert kill all frees a slot. Then start zert setup again."
+
+	// setupEnsureFailed words the ask that did not answer — the fact
+	// alone, never the engine's own reason: the door's errors can
+	// carry addresses and ids the page's law forbids, so the page
+	// speaks only the family's words and offers the retry.
+	setupEnsureFailed = "Preparing your VM didn't work."
 )
 
 // setupWentWrongNotice words the outcome the engine words itself
@@ -58,8 +94,16 @@ func setupWentWrongNotice(reason string) string {
 // through: a main landmark and one heading a screen reader can walk,
 // labels wired to their inputs, a viewport that lets small screens
 // reflow, rem widths only, and a visible focus for keyboard-only
-// navigation — the structure contract every later step inherits.
+// navigation — the structure contract every later step inherits. The
+// ensure step (#52) streams its page in two halves — the standing
+// words render and flush before the door's ask, the rest when it
+// answers — so the layout is held here as its top and bottom halves.
 func setupPage(body string) string {
+	return setupPageTop() + body + setupPageBottom()
+}
+
+// setupPageTop is the layout through the opening of the page body.
+func setupPageTop() string {
 	return "<!doctype html>\n" +
 		"<html lang=\"en\">\n" +
 		"<head>\n" +
@@ -68,7 +112,12 @@ func setupPage(body string) string {
 		"<title>Set up zert</title>\n" +
 		"<style>\n" + setupCSS + "\n</style>\n" +
 		"</head>\n" +
-		"<body>\n<main>\n" + body + "</main>\n</body>\n</html>\n"
+		"<body>\n<main>\n"
+}
+
+// setupPageBottom closes what setupPageTop opened.
+func setupPageBottom() string {
+	return "</main>\n</body>\n</html>\n"
 }
 
 // setupCSS is the family's one style: rem widths only, so a small
@@ -141,4 +190,62 @@ func setupUnprovisionedPage() string {
 		"<p>" + setupUnprovisionedFact + "</p>\n" +
 		"<p>" + setupUnprovisionedWay + "</p>\n"
 	return setupPage(body)
+}
+
+// setupEnsureOpening is the ensure step's page up to its standing
+// words (#52) — the half the step streams first, so the multi-second
+// wait of placing or waking says what it is doing on the page and
+// never reads as a hang. The rest of the page renders when the ask
+// answers. email, when the flow knows its account, rides along as the
+// family's logged-in line.
+func setupEnsureOpening(email, standing string) string {
+	body := setupHeading
+	if email != "" {
+		body += "<p>Logged in as " + html.EscapeString(email) + ".</p>\n"
+	}
+	body += "<p>" + standing + "</p>\n"
+	return setupPageTop() + body
+}
+
+// setupEnsureLanded completes the page the ask answered: the landed
+// truth every outcome shares, then where the flow goes next — today
+// the flow's end, the slot the steps that follow (#53) take over.
+func setupEnsureLanded() string {
+	return "<p>" + setupEnsureReady + "</p>\n" +
+		"<p>" + setupContinueIntro + "</p>\n" +
+		setupPageBottom()
+}
+
+// setupQuotaRest completes the page the ask refused — the quota
+// truth. fact is the server's own detail, the same fact the door's
+// couplet renders at the terminal, escaped here where it enters the
+// family; the way forward is the family's mirrored one, and the
+// Customer's listing stays at the terminal, where its raw ids belong.
+func setupQuotaRest(fact string) string {
+	return "<p>" + html.EscapeString(fact) + "</p>\n" +
+		"<p>" + setupQuotaWay + "</p>\n" +
+		setupPageBottom()
+}
+
+// setupEnsureFailedBody is the ask that did not answer: the fact in
+// the family's voice and the retry — never silence, never the door's
+// own reason (its errors can carry what the page's law forbids).
+func setupEnsureFailedBody() string {
+	return "<p>" + setupEnsureFailed + "</p>\n" +
+		"<form method=\"post\" action=\"/ensure\">\n" +
+		"<button type=\"submit\">Try again</button>\n" +
+		"</form>\n"
+}
+
+// setupEnsureFailedRest completes the streamed page the ask did not
+// answer.
+func setupEnsureFailedRest() string {
+	return setupEnsureFailedBody() + setupPageBottom()
+}
+
+// setupEnsureFailedPage is the same refusal when the step never opened
+// — no stored account to ask with, a listing that did not answer: one
+// whole page, the family's words, the retry.
+func setupEnsureFailedPage() string {
+	return setupPage(setupHeading + setupEnsureFailedBody())
 }

@@ -274,6 +274,8 @@ func TestTheAskSitsInTheBrowserNotTheTerminal(t *testing.T) {
 // engine invoked exactly as the README's GUI contract spells it — and
 // nothing credential-shaped rides argv or any URL.
 func TestTheCredentialsReachTheEngineByStdinNeverArgv(t *testing.T) {
+	fs := newFakeServer(t)
+	t.Setenv("ZERT_HOST", fs.URL) // the engine's stored host is the door the ensure step asks
 	openerLog, loginLog := fakeSetupEnv(t)
 	runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -313,12 +315,14 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 		form     bool // the retry form stays on the page
 		finishes bool // the flow ends
 	}{
-		{"ok", 0, []string{"Logged in as pat@example.com."}, false, true},
+		{"ok", 0, []string{"Logged in as pat@example.com.", "Your VM is ready."}, false, true},
 		{"bad-credentials", 1, []string{"That password doesn't match this account."}, true, false},
 		{"unprovisioned", 2, []string{"Your account isn't fully set up.", "Contact whoever invited you"}, false, false},
 		{"rate-limited", 3, []string{"Too many attempts", "wait a minute"}, true, false},
 	} {
 		t.Run(tc.word, func(t *testing.T) {
+			fs := newFakeServer(t)
+			t.Setenv("ZERT_HOST", fs.URL) // ok continues into the ensure step, which asks the door
 			openerLog, _ := fakeSetupEnv(t)
 			t.Setenv("FAKE_LOGIN_WORD", tc.word)
 			t.Setenv("FAKE_LOGIN_EXIT", strconv.Itoa(tc.exit))
@@ -396,8 +400,9 @@ func TestSwitchingAccountReachesTheAsk(t *testing.T) {
 // primary half (#49): continuing as the stored account needs no
 // password — the flow picks up the stored account and finishes.
 func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
+	fs := newFakeServer(t) // the door the continued account's ensure step asks
 	openerLog, loginLog := fakeSetupEnv(t)
-	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
 	done := runWizard(t, io.Discard)
@@ -420,6 +425,8 @@ func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 // next act on the same laptop starts past the ask — at the stored
 // account's continue-as offer, never at the password form.
 func TestAnAbandonedWizardResumesPastAuthentication(t *testing.T) {
+	fs := newFakeServer(t)
+	t.Setenv("ZERT_HOST", fs.URL) // the sign-in's stored host is the door the ensure step asks
 	openerLog, _ := fakeSetupEnv(t)
 	// act one: the sign-in finishes, the flow ends there — the
 	// Customer closed the page and abandoned the rest
@@ -488,11 +495,14 @@ func TestTheEmptyAskIsRefusedPlainly(t *testing.T) {
 
 // setupFlowPages drives one laptop through every page the flow can
 // render — the ask and each outcome on a fresh act, the stored
-// account's pages on the act that resumes — the family's whole corpus
-// for the wording and structure pins.
+// account's pages on the act that resumes, the ensure step's waits and
+// refusals on their own acts — the family's whole corpus for the
+// wording and structure pins.
 func setupFlowPages(t *testing.T) map[string]string {
 	t.Helper()
 	pages := map[string]string{}
+	fs := newFakeServer(t)
+	t.Setenv("ZERT_HOST", fs.URL) // the sign-in's stored host is the door the ensure step asks
 	openerLog, _ := fakeSetupEnv(t)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -512,6 +522,35 @@ func setupFlowPages(t *testing.T) map[string]string {
 	pages["switch"] = fetchPage(t, strings.TrimSuffix(pageURL, "/")+"/signin")
 	pages["continue as"] = submitForm(t, pageURL, "/continue", nil)
 	awaitDone(t, done)
+	// the ensure step's own pages (#52), each machine standing its own
+	// act on a fresh door fake — the resume above already carries the
+	// answered-as-is wait (the fake holds the machine act one placed);
+	// here are the woken wait and the two refusals. The refusals never
+	// finish their acts, so their wizards run until the test's cleanup
+	// cancels them.
+	openerAsk := 2
+	for name, act := range map[string]func(fs *fakeServer){
+		"ensure woken": func(fs *fakeServer) { fs.asleep = []string{"vmsleep"} },
+		"quota": func(fs *fakeServer) {
+			fs.live = []string{"vmtaken"}
+			fs.create = fakeQuotaRefusal
+		},
+		"ensure failed": func(fs *fakeServer) { fs.create = fakeUnansweredAsk },
+	} {
+		fs := newFakeServer(t)
+		act(fs)
+		if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
+			t.Fatal(err)
+		}
+		runWizard(t, io.Discard)
+		openerAsk++
+		pages[name] = submitForm(t, openerArg(t, openerLog, openerAsk), "/continue", nil)
+	}
+	// and the step's refusal when it never opens — no account to ask
+	// with on the retry path: the whole-page variant of the failed ask
+	runWizard(t, io.Discard)
+	openerAsk++
+	pages["ensure without an account"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/ensure", nil)
 	return pages
 }
 
@@ -524,6 +563,7 @@ func TestThePageFamilySpeaksNoImplementationNames(t *testing.T) {
 		for _, banned := range []string{
 			"hermes", "keygen", "ssh", "sandbox", "token", "stdin", "argv",
 			"wizard", "onboarding", "installer", "loopback", "http",
+			"vm123", "vmlive", "vmsleep", "vmtaken",
 		} {
 			if strings.Contains(page, banned) {
 				t.Fatalf("the %s page speaks %q — the family's law is plain words", name, banned)

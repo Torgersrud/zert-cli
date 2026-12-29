@@ -105,18 +105,19 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 
 // wizard is the Setup flow's own state. It holds nothing the next run
 // needs: every step's result persists where its engine persists it
-// (login stores credentials; the entry step stores the managed block
-// in the ssh configuration), so the flow resumes from what is
-// stored, never from memory.
+// (login stores credentials; the key step stores its keypair under
+// the CLI's own roof; the entry step stores the managed block in the
+// ssh configuration; the Desktop step's persistence is the installed
+// build), so the flow resumes from what is stored, never from memory.
 type wizard struct {
 	flowDone chan struct{}
 	doneOnce sync.Once
 }
 
 // stepComplete ends the flow. The steps that follow a finished
-// sign-in (#50–#53, run by afterSignIn) each complete into the next,
-// and the last of them — the Desktop-install step (#53) — ends the
-// flow here.
+// sign-in (#50–#53 — the key step, then the steps afterSignIn runs)
+// each complete into the next, and the last of them — the
+// Desktop-install step (#53) — ends the flow here.
 func (w *wizard) stepComplete() {
 	w.doneOnce.Do(func() { close(w.flowDone) })
 }
@@ -167,7 +168,10 @@ func (w *wizard) authenticate(rw http.ResponseWriter, r *http.Request) {
 	}
 	switch word {
 	case stdinOK:
-		w.afterSignIn(rw, email)
+		// the sign-in's ok hands the flow to the key step (#50),
+		// which completes into the steps after it and renders the
+		// page this act lands on
+		w.prepareKey(rw, email)
 	case stdinBadCredentials:
 		renderPage(rw, setupFormPage(setupBadCredentials))
 	case stdinUnprovisioned:
@@ -188,7 +192,10 @@ func (w *wizard) continueAs(rw http.ResponseWriter, r *http.Request) {
 		renderPage(rw, setupFormPage(""))
 		return
 	}
-	w.afterSignIn(rw, c.Email)
+	// continuing as the stored account goes straight to the key step
+	// (#50): the credentials are this flow's own persistence, so the
+	// step reads the account and decides what is left to do
+	w.prepareKey(rw, c.Email)
 }
 
 // loginViaEngine is the one seam behind "produce credentials for this

@@ -149,9 +149,9 @@ func TestHandLinesStayByteForByteWhenTheBlockIsNew(t *testing.T) {
 // markers survives exactly: the lines before, and the lines after,
 // whoever wrote them.
 func TestSetupReplacesItsBlockWholeAndTouchesNothingElse(t *testing.T) {
-	openerLog, _ := fakeSetupEnv(t)
-	preInstallThePinnedBuild(t) // the flow's end now carries past the Desktop-install step (#53)
-	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
+	openerLog, _, fs := fakeSetupEnvWithDoor(t) // the composed flow reads the account before writing the entry (#50)
+	preInstallThePinnedBuild(t)                 // the flow's end now carries past the Desktop-install step (#53)
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
 	begin := "# zert setup: the lines below are Setup's — running Setup again replaces them"
@@ -224,9 +224,9 @@ func TestExactlyOneManagedBlockAfterTwoRuns(t *testing.T) {
 // still works, the flow does not end pretending success, and the
 // retry, once the laptop is fixed, finishes the step.
 func TestTheUnwritableWayInIsSaidPlainlyAndTheRetryWorks(t *testing.T) {
-	openerLog, _ := fakeSetupEnv(t)
-	preInstallThePinnedBuild(t) // the retry carries the flow past the Desktop-install step (#53)
-	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
+	openerLog, _, fs := fakeSetupEnvWithDoor(t) // the composed flow reads the account before writing the entry (#50)
+	preInstallThePinnedBuild(t)                 // the retry carries the flow past the Desktop-install step (#53)
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
 	// the laptop's ssh folder holds a configuration that refuses

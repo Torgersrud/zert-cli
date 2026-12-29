@@ -246,9 +246,9 @@ func TestAnUnreachableNetworkKeepsOfferingTheRetry(t *testing.T) {
 // Desktop build installed never re-downloads it — the step completes
 // at once and the build host is never asked.
 func TestThePinnedBuildAlreadyOnTheComputerSkipsTheStep(t *testing.T) {
-	openerLog, _ := fakeSetupEnv(t)
+	openerLog, _, fs := fakeSetupEnvWithDoor(t) // the composed flow reads the account before the install offer (#50)
 	requests, _ := stubBuildHost(t, serveTheBuild)
-	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
 	preInstallThePinnedBuild(t)
@@ -276,9 +276,9 @@ func TestThePinnedBuildAlreadyOnTheComputerSkipsTheStep(t *testing.T) {
 // — the step runs — and the pinned build replaces it, leaving exactly
 // one Desktop on the computer.
 func TestAnOlderBuildDoesNotCountAndIsReplacedByThePinnedOne(t *testing.T) {
-	openerLog, _ := fakeSetupEnv(t)
+	openerLog, _, fs := fakeSetupEnvWithDoor(t) // the composed flow reads the account before the install offer (#50)
 	_, _ = stubBuildHost(t, serveTheBuild)
-	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
 	dir := theAppHomeOn(runtime.GOOS, os.Getenv("HOME"))

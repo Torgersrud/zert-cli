@@ -5,12 +5,14 @@ package main
 // loopback page server the browser talks to — exactly the way the
 // pages drive it. The fakes follow the repo's existing vocabulary: the
 // system opener and the login engine are stub executables that record
-// their argv and stdin (the fake-ssh family), and the laptop's
-// filesystem is temp HOME/XSG dirs (the credentials suite's pattern).
-// What a test may observe is what the browser and the terminal
-// observe: the words a page renders, the files that exist afterwards,
-// the argv and stdin a fake child recorded, and whether the flow
-// finished — never wizard internals.
+// their argv and stdin (the fake-ssh family), the door the key step
+// speaks to in-process is the shared fakeServer (#50), and the
+// laptop's filesystem is temp HOME/XDG dirs (the credentials suite's
+// pattern). What a test may observe is what the browser and the
+// terminal observe: the words a page renders, the files that exist
+// afterwards, the argv and stdin a fake child recorded, the key lines
+// the fake door heard, and whether the flow finished — never wizard
+// internals.
 
 import (
 	"bytes"
@@ -71,6 +73,18 @@ func fakeStubExec(t *testing.T, name, script string) string {
 // stubs append to, the reading halves for the argv and stdin pins.
 func fakeSetupEnv(t *testing.T) (openerLog, loginLog string) {
 	t.Helper()
+	openerLog, loginLog, _ = fakeSetupEnvWithDoor(t)
+	return openerLog, loginLog
+}
+
+// fakeSetupEnvWithDoor is fakeSetupEnv plus the fake door the key step
+// speaks to in-process (#50): newFakeServer serves the account the
+// step reads (/v1/me) and the key-register engine's endpoint
+// (/v1/me/key), and $ZERT_HOST — the host chain's second link, which
+// the login engine owns — points the stored credentials at it, so the
+// whole flow rides the same chain the real one does.
+func fakeSetupEnvWithDoor(t *testing.T) (openerLog, loginLog string, fs *fakeServer) {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
@@ -84,7 +98,9 @@ func fakeSetupEnv(t *testing.T) (openerLog, loginLog string) {
 	selfBinPath := fakeStubExec(t, "fake-login", loginEngineScript)
 	t.Cleanup(func() { selfBin = func() (string, error) { return os.Executable() } })
 	selfBin = func() (string, error) { return selfBinPath, nil }
-	return openerLog, loginLog
+	fs = newFakeServer(t)
+	t.Setenv("ZERT_HOST", fs.URL)
+	return openerLog, loginLog, fs
 }
 
 // runWizard runs the flow's runner with a context the test owns — the
@@ -398,9 +414,9 @@ func TestSwitchingAccountReachesTheAsk(t *testing.T) {
 // primary half (#49): continuing as the stored account needs no
 // password — the flow picks up the stored account and finishes.
 func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
-	openerLog, loginLog := fakeSetupEnv(t)
-	preInstallThePinnedBuild(t)
-	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
+	openerLog, loginLog, fs := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t) // the continue-as drive carries past the install step (#53)
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
 	done := runWizard(t, io.Discard)
@@ -491,13 +507,15 @@ func TestTheEmptyAskIsRefusedPlainly(t *testing.T) {
 }
 
 // setupFlowPages drives one laptop through every page the flow can
-// render — the ask and each outcome on a fresh act, the stored
-// account's pages on the act that resumes — the family's whole corpus
-// for the wording and structure pins.
+// render — the ask and each outcome on a fresh act, the key step's
+// every answer on the acts that follow (a finished step ends the
+// flow, so each answer needs its own act), and the stored account's
+// pages on the act that resumes — the family's whole corpus for the
+// wording and structure pins.
 func setupFlowPages(t *testing.T) map[string]string {
 	t.Helper()
 	pages := map[string]string{}
-	openerLog, _ := fakeSetupEnv(t)
+	openerLog, _, fs := fakeSetupEnvWithDoor(t)
 	preInstallThePinnedBuild(t) // the ok and continue-as drives carry past the install step (#53)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -507,12 +525,30 @@ func setupFlowPages(t *testing.T) map[string]string {
 		pages[outcome] = submitForm(t, pageURL, "/authenticate", theCustomerPair())
 	}
 	t.Setenv("FAKE_LOGIN_WORD", "ok")
+	// the account holds another laptop's key (the fake's default), so
+	// the sign-in registers this computer's key and says the old
+	// laptop was signed out
 	pages["ok"] = submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	awaitDone(t, done)
+	// the key step's other answers, each on its own act: a fresh
+	// account (no key to displace), a refused registration (the flow
+	// stays open, so no awaitDone), and the resumed act's skip
+	fs.pubkey = nil
+	done = runWizard(t, io.Discard)
+	pages["key fresh"] = submitForm(t, openerArg(t, openerLog, 2), "/continue", nil)
+	awaitDone(t, done)
+	fs.keyPostFail = 400
+	done = runWizard(t, io.Discard)
+	pages["key refused"] = submitForm(t, openerArg(t, openerLog, 3), "/continue", nil)
+	fs.keyPostFail = 0
+	fs.pubkey = strptr(theStoredPubKeyLine(t))
+	done = runWizard(t, io.Discard)
+	pages["key already"] = submitForm(t, openerArg(t, openerLog, 4), "/continue", nil)
 	awaitDone(t, done)
 	// the resumed act: the stored account's entry, its switch path,
 	// and the page continuing as it lands on
 	done = runWizard(t, io.Discard)
-	pageURL = openerArg(t, openerLog, 2)
+	pageURL = openerArg(t, openerLog, 5)
 	pages["stored account"] = fetchPage(t, pageURL)
 	pages["switch"] = fetchPage(t, strings.TrimSuffix(pageURL, "/")+"/signin")
 	pages["continue as"] = submitForm(t, pageURL, "/continue", nil)
@@ -527,7 +563,7 @@ func setupFlowPages(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	runWizard(t, io.Discard)
-	pageURL = openerArg(t, openerLog, 3)
+	pageURL = openerArg(t, openerLog, 6)
 	pages["the way in not prepared"] = submitForm(t, pageURL, "/continue", nil)
 	return pages
 }

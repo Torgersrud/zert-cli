@@ -5,7 +5,7 @@ import (
 )
 
 // The Setup act's wordings and the wizard's page family — the contract
-// every later Setup step (#50–#53) inherits: the CLI's plain-words law
+// every later Setup step (#50–#54) inherits: the CLI's plain-words law
 // (ADR-0001) carried to the browser whole (ADR-0007), one wording
 // family with the terminal, no raw ids, no implementation names — the
 // machine's words (the stdin protocol, engines, hosts) never render.
@@ -32,12 +32,6 @@ const (
 
 	setupUnprovisionedFact = "Your account isn't fully set up."
 	setupUnprovisionedWay  = "Contact whoever invited you — they can finish setting it up."
-
-	// setupContinueIntro words where the flow's current end lands:
-	// the Desktop-install step is the flow's last step in this
-	// build. The step that follows (#54's handover) replaces this
-	// sentence with its own page.
-	setupContinueIntro = "That's as far as this version of Setup goes — the steps that follow arrive with an update."
 
 	// The key step's sentences (#50) — the one-laptop law (ADR-0005)
 	// in the Customer's words, and never the word keygen or any
@@ -205,21 +199,6 @@ func setupKeyWentWrong(reason string) string {
 	return "Preparing this computer didn't work: " + html.EscapeString(sanitize(reason)) + "."
 }
 
-// setupContinuePage is where the finished steps land — and the slot
-// the steps that follow (#54's handover) take over: the key step's
-// notes (#50) ride here from the step that made them, the flow ends
-// after the Desktop-install step, and the page says so in the
-// family's words.
-func setupContinuePage(email string, notes ...string) string {
-	body := setupHeading +
-		"<p>Logged in as " + html.EscapeString(email) + ".</p>\n"
-	for _, note := range notes {
-		body += "<p>" + note + "</p>\n"
-	}
-	body += "<p>" + setupContinueIntro + "</p>\n"
-	return setupPage(body)
-}
-
 // setupKeyFailedPage words the key step's refusal: the family's fact
 // with the reason riding beside it (setupKeyWentWrong), and the retry
 // one press away, riding the flow's own /continue — the pattern the
@@ -332,8 +311,36 @@ const (
 	setupDesktopAsk = "Now zert installs the agent's app on this computer — this can take a few minutes."
 
 	setupDesktopFailed = "The download didn't work — check this computer's internet connection, then try again."
+)
 
-	setupDesktopDone = "The agent's app is on this computer."
+// The handover step's sentences (#54) — the done state is the agent
+// window itself, so the step's pages word only what can go wrong on
+// the way to it, each with the terminal Entry the family offers
+// (setupEntryWay, spelled once — every broken step offers the same way
+// in) and the retry; the closing line points at the window that is
+// the done state and offers nothing to launch.
+const (
+	// setupHandoverUnreachable words a machine the pre-check could not
+	// reach: the fact says the machine, never the agent — an
+	// unreachable machine has refused nothing.
+	setupHandoverUnreachable = "zert couldn't reach your VM to check on its agent."
+
+	// setupHandoverGateRefused words the gate's refusal: the agent on
+	// the machine is missing or out of date, said here — before the
+	// Desktop can fail cryptically (#47's story 26). The Customer
+	// cannot fix the agent themselves (the Template pins it), so the
+	// way forward is the terminal Entry and asking again.
+	setupHandoverGateRefused = "The agent on your VM is missing or out of date."
+
+	// setupHandoverWouldNotOpen words a Desktop that is broken or
+	// missing at launch: the fact in the family's voice — the OS's
+	// own reason is machine-speak the family bans, so it never renders.
+	setupHandoverWouldNotOpen = "zert couldn't open the agent's app."
+
+	// setupHandoverDone is the act's closing line: the done state is
+	// the agent's window, so the page points there and offers nothing
+	// to launch — no completion screen, no leftover step.
+	setupHandoverDone = "The agent's app is opening — its window is the end of Setup. You can close this page."
 )
 
 // setupDesktopPage is the Desktop-install step's offer: one button
@@ -361,12 +368,24 @@ func setupDesktopPage(notice string, keyNotes ...string) string {
 	return setupPage(body)
 }
 
-// setupDesktopDonePage is where a finished install lands today: the
-// app is on the computer, and the flow's current end says so in the
-// words it already had — the handover step (#54) replaces the tail.
-func setupDesktopDonePage() string {
+// setupHandoverFailedPage words a degraded handover: the fact, the
+// terminal Entry (the family's one spelling, setupEntryWay), and the
+// retry. action is the flow's own route the retry rides — /ready
+// re-runs the steps that follow the ensure ask, /desktop re-installs
+// the app — so a degraded path is never a dead end.
+func setupHandoverFailedPage(fact, action string) string {
 	body := setupHeading +
-		"<p>" + setupDesktopDone + "</p>\n" +
-		"<p>" + setupContinueIntro + "</p>\n"
+		"<p>" + fact + "</p>\n" +
+		"<p>" + setupEntryWay + "</p>\n" +
+		"<form method=\"post\" action=\"" + action + "\">\n" +
+		"<button type=\"submit\">Try again</button>\n" +
+		"</form>\n"
 	return setupPage(body)
+}
+
+// setupHandoverDonePage is the act's closing line: the done state is
+// the agent's window, so the page points at it and offers nothing to
+// launch — no completion screen, no leftover step.
+func setupHandoverDonePage() string {
+	return setupPage(setupHeading + "<p>" + setupHandoverDone + "</p>\n")
 }

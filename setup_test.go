@@ -82,7 +82,11 @@ func fakeSetupEnv(t *testing.T) (openerLog, loginLog string) {
 // step reads (/v1/me) and the key-register engine's endpoint
 // (/v1/me/key), and $ZERT_HOST — the host chain's second link, which
 // the login engine owns — points the stored credentials at it, so the
-// whole flow rides the same chain the real one does.
+// whole flow rides the same chain the real one does. The handover's
+// two children (#54) are faked here too, so every composed drive that
+// ends at the flow's end flows through them: the gate pre-check's ssh
+// (the handover suite's answering stub, at the sshPath seam) and the
+// agent's app itself (the argv log the installed stub records).
 func fakeSetupEnvWithDoor(t *testing.T) (openerLog, loginLog string, fs *fakeServer) {
 	t.Helper()
 	home := t.TempDir()
@@ -98,6 +102,12 @@ func fakeSetupEnvWithDoor(t *testing.T) (openerLog, loginLog string, fs *fakeSer
 	selfBinPath := fakeStubExec(t, "fake-login", loginEngineScript)
 	t.Cleanup(func() { selfBin = func() (string, error) { return os.Executable() } })
 	selfBin = func() (string, error) { return selfBinPath, nil }
+	t.Setenv("FAKE_PROBE_LOG", filepath.Join(t.TempDir(), "probe.log"))
+	t.Setenv("FAKE_PROBE_ANSWER", thePinnedAgentAnswer)
+	probePath := fakeStubExec(t, "fake-probe-ssh", probeSSHScript)
+	t.Cleanup(func() { sshPath = "ssh" })
+	sshPath = probePath
+	t.Setenv("FAKE_DESKTOP_LOG", filepath.Join(t.TempDir(), "desktop.log"))
 	fs = newFakeServer(t)
 	t.Setenv("ZERT_HOST", fs.URL)
 	return openerLog, loginLog, fs
@@ -354,9 +364,10 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 			}
 			if tc.finishes {
 				// the ok outcome lands on the ensure step's page; its
-				// button carries the flow past it to the end
-				if ready := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ready, "That's as far as this version") {
-					t.Fatalf("the ok outcome must carry past the ensure step, got:\n%s", ready)
+				// button carries the flow past it to the handover —
+				// the act's closing line (#54)
+				if ready := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ready, "The agent's app is opening") {
+					t.Fatalf("the ok outcome must carry past the ensure step to the handover, got:\n%s", ready)
 				}
 				if err := awaitDone(t, done); err != nil {
 					t.Fatalf("the ok outcome must finish the flow, got %v", err)
@@ -431,8 +442,8 @@ func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 	if !strings.Contains(body, "Logged in as bob@example.com.") {
 		t.Fatalf("continuing must land on the logged-in page, got:\n%s", body)
 	}
-	if ready := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ready, "That's as far as this version") {
-		t.Fatalf("continuing as the stored account must carry past the ensure step, got:\n%s", ready)
+	if ready := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ready, "The agent's app is opening") {
+		t.Fatalf("continuing as the stored account must carry past the ensure step to the handover, got:\n%s", ready)
 	}
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("continuing as the stored account must finish the flow, got %v", err)
@@ -519,10 +530,9 @@ func TestTheEmptyAskIsRefusedPlainly(t *testing.T) {
 // render — the ask and each outcome on a fresh act, the key step's
 // every answer on the acts that follow (a finished step ends the
 // flow, so each answer needs its own act), the stored account's pages
-// on the act that resumes, and the ensure step's waits and refusals
-// on their own acts — the family's whole corpus for the
-// wording and structure pins.
-// wording and structure pins.
+// on the act that resumes, the ensure step's waits and refusals and
+// the handover step's degraded pages on their own acts — the family's
+// whole corpus for the wording and structure pins.
 func setupFlowPages(t *testing.T) map[string]string {
 	t.Helper()
 	pages := map[string]string{}
@@ -619,6 +629,26 @@ func setupFlowPages(t *testing.T) map[string]string {
 	runWizard(t, io.Discard)
 	openerAsk++
 	pages["the way in not prepared"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/continue", nil)
+	// the handover step's degraded pages (#54), each machine standing
+	// its own act: an agent that answers out of date, a machine that
+	// cannot be reached, a Desktop that will not open. The refusals
+	// never finish their acts, so their wizards run until the test's
+	// cleanup cancels them; the closing line is the corpus's "ready"
+	// page above (the good path's own act).
+	t.Setenv("FAKE_PROBE_ANSWER", "hermes-agent v0.23.4 (a428f5344f77)\n  --ssh-session-token-file PATH\n  --ssh-owner-nonce NONCE\n")
+	runWizard(t, io.Discard)
+	openerAsk++
+	pages["agent out of date"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/ready", nil)
+	t.Setenv("FAKE_PROBE_ANSWER", thePinnedAgentAnswer)
+	t.Setenv("FAKE_PROBE_EXIT", "1")
+	runWizard(t, io.Discard)
+	openerAsk++
+	pages["machine unreachable"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/ready", nil)
+	t.Setenv("FAKE_PROBE_EXIT", "0")
+	preInstallABrokenBuild(t)
+	runWizard(t, io.Discard)
+	openerAsk++
+	pages["agent's app would not open"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/ready", nil)
 	return pages
 }
 

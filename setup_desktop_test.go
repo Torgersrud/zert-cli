@@ -51,7 +51,9 @@ func theAppHomeOn(goos, home string) string {
 // preInstallThePinnedBuild fakes the laptop that already has the
 // pinned Desktop build at its install location — the state a resumed
 // act resumes through, and the state the shared suite's drives need to
-// carry a finished sign-in past this step to the flow's end.
+// carry a finished sign-in past this step to the flow's end. The
+// build is the handover suite's stub executable (#54), so the drive
+// continues through the launch as a real installed build would.
 func preInstallThePinnedBuild(t *testing.T) {
 	t.Helper()
 	dir := theAppHomeOn(runtime.GOOS, os.Getenv("HOME"))
@@ -59,14 +61,15 @@ func preInstallThePinnedBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := theBuildName("0.22.0", runtime.GOOS)
-	if err := os.WriteFile(filepath.Join(dir, name), []byte("the installed build"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(desktopStubScript), 0o755); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// serveTheBuild is the build host's healthy answer: the pinned build.
+// serveTheBuild is the build host's healthy answer: the pinned build —
+// a program that runs, the shape a real installer has.
 func serveTheBuild(w http.ResponseWriter, r *http.Request) {
-	_, _ = w.Write([]byte("the pinned desktop build's bytes"))
+	_, _ = w.Write([]byte(desktopStubScript))
 }
 
 // refuseTheBuild is the build host's refusal — the shape a proxy or an
@@ -150,8 +153,8 @@ func TestSigningInLandsOnTheInstallOfferAndTheInstallPutsThePinnedBuildOnTheComp
 	}
 
 	donePage := submitForm(t, pageURL, "/desktop", nil)
-	if !strings.Contains(donePage, "The agent's app is on this computer.") {
-		t.Fatalf("a finished install must say so, got:\n%s", donePage)
+	if !strings.Contains(donePage, "The agent's app is opening") {
+		t.Fatalf("a finished install must hand the flow to the agent's app, got:\n%s", donePage)
 	}
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the installed app must finish the flow, got %v", err)
@@ -167,8 +170,8 @@ func TestSigningInLandsOnTheInstallOfferAndTheInstallPutsThePinnedBuildOnTheComp
 	if err != nil {
 		t.Fatalf("the pinned build must be at the app's install location: %v", err)
 	}
-	if got, want := string(b), "the pinned desktop build's bytes"; got != want {
-		t.Fatalf("the installed file must be the downloaded build, got %q", got)
+	if got, want := string(b), desktopStubScript; got != want {
+		t.Fatalf("the installed file must be the downloaded build, got %q, want %q", got, want)
 	}
 }
 
@@ -201,8 +204,8 @@ func TestARefusedDownloadSpeaksPlainlyAndTheRetryInstallsTheApp(t *testing.T) {
 
 	rewrite(serveTheBuild)
 	retry := submitForm(t, pageURL, "/desktop", nil)
-	if !strings.Contains(retry, "The agent's app is on this computer.") {
-		t.Fatalf("the retry must install the app when the network lets it, got:\n%s", retry)
+	if !strings.Contains(retry, "The agent's app is opening") {
+		t.Fatalf("the retry must install the app and hand the flow over when the network lets it, got:\n%s", retry)
 	}
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the retried install must finish the flow, got %v", err)
@@ -267,8 +270,8 @@ func TestThePinnedBuildAlreadyOnTheComputerSkipsTheStep(t *testing.T) {
 	if strings.Contains(ready, "Install the app") {
 		t.Fatalf("a laptop with the pinned build installed must skip the install step, got:\n%s", ready)
 	}
-	if !strings.Contains(ready, "Logged in as bob@example.com.") {
-		t.Fatalf("the skipped step must land on the flow's end page, got:\n%s", ready)
+	if !strings.Contains(ready, "The agent's app is opening") {
+		t.Fatalf("the skipped step must run the flow's end — the handover's closing line, got:\n%s", ready)
 	}
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the skipped step must finish the flow, got %v", err)
@@ -307,8 +310,8 @@ func TestAnOlderBuildDoesNotCountAndIsReplacedByThePinnedOne(t *testing.T) {
 	if !strings.Contains(ask, "Install the app") {
 		t.Fatalf("an older build is not the pinned build — the step must run, got:\n%s", ask)
 	}
-	if got := submitForm(t, pageURL, "/desktop", nil); !strings.Contains(got, "The agent's app is on this computer.") {
-		t.Fatalf("the install must land on the done page, got:\n%s", got)
+	if got := submitForm(t, pageURL, "/desktop", nil); !strings.Contains(got, "The agent's app is opening") {
+		t.Fatalf("the install must hand the flow to the agent's app, got:\n%s", got)
 	}
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the install must finish the flow, got %v", err)
@@ -363,8 +366,9 @@ func TestAnAbandonedInstallStepResumesAtItsOffer(t *testing.T) {
 }
 
 // desktopStepPages drives the step's whole corpus — the offer, the
-// refused download, the done page, and the act that resumes past the
-// step — for the wording and structure pins.
+// refused download, the handover's closing line the finished install
+// lands on (#54), and the act that resumes past the step — for the
+// wording and structure pins.
 func desktopStepPages(t *testing.T) map[string]string {
 	t.Helper()
 	pages := map[string]string{}
@@ -376,7 +380,7 @@ func desktopStepPages(t *testing.T) map[string]string {
 	pages["offer"] = submitForm(t, pageURL, "/ready", nil) // the ensure step's landed button carries the flow to the offer
 	pages["refused download"] = submitForm(t, pageURL, "/desktop", nil)
 	rewrite(serveTheBuild)
-	pages["done"] = submitForm(t, pageURL, "/desktop", nil)
+	pages["handed over"] = submitForm(t, pageURL, "/desktop", nil)
 	awaitDone(t, done)
 	// the laptop now has the pinned build: the next act resumes past
 	// the step
@@ -405,7 +409,7 @@ func TestTheDesktopStepPagesSpeakNoImplementationNames(t *testing.T) {
 	}
 	// the step's own pages word the Desktop as the agent's app — the
 	// Customer's words, never the implementation's own name
-	for _, name := range []string{"offer", "refused download", "done"} {
+	for _, name := range []string{"offer", "refused download", "handed over", "resumed past the step"} {
 		if !strings.Contains(pages[name], "agent's app") {
 			t.Fatalf("the %s page must word the Desktop as the agent's app", name)
 		}

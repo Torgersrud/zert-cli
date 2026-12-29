@@ -74,6 +74,7 @@ func TestTheStepMakesThisComputersKeyUnderZertsOwnRoof(t *testing.T) {
 		"zert made a key for this computer and added it to your account.") {
 		t.Fatalf("the key step must say it made this computer's key, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the key step must finish the flow, got %v", err)
 	}
@@ -125,6 +126,7 @@ func TestRegistrationCarriesThisComputersKeyNotThePersonalOne(t *testing.T) {
 	pageURL := openerArg(t, openerLog, 1)
 
 	submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the key step must finish the flow, got %v", err)
 	}
@@ -162,6 +164,7 @@ func TestADifferentRegisteredKeySaysTheOldLaptopWasSignedOut(t *testing.T) {
 			t.Fatalf("a displacing registration must say %q, got:\n%s", want, body)
 		}
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("a displacing registration must finish the flow, got %v", err)
 	}
@@ -188,6 +191,7 @@ func TestAFreshAccountRegistersWithoutSigningAnyoneOut(t *testing.T) {
 	if strings.Contains(body, "old laptop") {
 		t.Fatalf("an empty account displaces no one, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("a fresh registration must finish the flow, got %v", err)
 	}
@@ -208,6 +212,7 @@ func TestResumingSkipsRegistrationWhenTheAccountAlreadyHoldsThisKey(t *testing.T
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 	submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("act one must finish the flow, got %v", err)
 	}
@@ -224,6 +229,7 @@ func TestResumingSkipsRegistrationWhenTheAccountAlreadyHoldsThisKey(t *testing.T
 	if strings.Contains(body, "made a key") {
 		t.Fatalf("a resumed act must not claim to make a key again, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the skipped step must still finish the flow, got %v", err)
 	}
@@ -266,6 +272,7 @@ func TestTheKeySteppersRefusalIsPlainWordsAndARetry(t *testing.T) {
 	if !strings.Contains(body, "zert made a key for this computer and added it to your account.") {
 		t.Fatalf("the retry must land on the made-key page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the retried step must finish the flow, got %v", err)
 	}

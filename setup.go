@@ -80,6 +80,8 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 	mux.HandleFunc("GET /signin", w.signIn)
 	mux.HandleFunc("POST /authenticate", w.authenticate)
 	mux.HandleFunc("POST /continue", w.continueAs)
+	mux.HandleFunc("POST /ensure", w.ensure)
+	mux.HandleFunc("POST /ready", w.ready)
 	mux.HandleFunc("POST /desktop", w.installDesktop)
 	srv := &http.Server{
 		Handler:           mux,
@@ -109,9 +111,13 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 // the CLI's own roof; the entry step stores the managed block in the
 // ssh configuration; the Desktop step's persistence is the installed
 // build), so the flow resumes from what is stored, never from memory.
+// keyNotes are the one within-act exception: the key step's sentences
+// (#50) carried across the ensure step's request boundary — a fresh
+// act re-derives them, so nothing here outlives the act.
 type wizard struct {
 	flowDone chan struct{}
 	doneOnce sync.Once
+	keyNotes []string
 }
 
 // stepComplete ends the flow. The steps that follow a finished

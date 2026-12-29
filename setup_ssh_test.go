@@ -91,6 +91,7 @@ func TestTheStableNameEntryIsWrittenAsSetupOwnsIt(t *testing.T) {
 	if body := submitForm(t, pageURL, "/authenticate", theCustomerPair()); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("the sign-in must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the entry step must complete the flow, got %v", err)
 	}
@@ -133,6 +134,7 @@ func TestHandLinesStayByteForByteWhenTheBlockIsNew(t *testing.T) {
 	if body := submitForm(t, pageURL, "/authenticate", theCustomerPair()); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("the sign-in must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	awaitDone(t, done)
 
 	// every hand-written byte first, byte for byte, then the block
@@ -175,6 +177,7 @@ func TestSetupReplacesItsBlockWholeAndTouchesNothingElse(t *testing.T) {
 	if body := submitForm(t, pageURL, "/continue", nil); !strings.Contains(body, "Logged in as bob@example.com.") {
 		t.Fatalf("continuing as the stored account must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	awaitDone(t, done)
 
 	if got, want := theSSHConfig(t), handBefore+wantEntryBlock(t)+handAfter; got != want {
@@ -202,6 +205,7 @@ func TestExactlyOneManagedBlockAfterTwoRuns(t *testing.T) {
 	if body := submitForm(t, pageURL, "/authenticate", theCustomerPair()); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("act one must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	awaitDone(t, done)
 	// act two: the whole flow again, on the same laptop
 	done = runWizard(t, io.Discard)
@@ -209,6 +213,7 @@ func TestExactlyOneManagedBlockAfterTwoRuns(t *testing.T) {
 	if body := submitForm(t, pageURL, "/continue", nil); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("act two must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	awaitDone(t, done)
 
 	if got, want := theSSHConfig(t), wantEntryBlock(t); got != want {
@@ -262,6 +267,7 @@ func TestTheUnwritableWayInIsSaidPlainlyAndTheRetryWorks(t *testing.T) {
 	if !strings.Contains(body, "Logged in as bob@example.com.") {
 		t.Fatalf("the retry must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the retry must finish the flow, got %v", err)
 	}
@@ -282,6 +288,7 @@ func TestAResumedSetupSkipsTheEntryStepWhenItIsCurrent(t *testing.T) {
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 	submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	awaitDone(t, done)
 	config := filepath.Join(os.Getenv("HOME"), ".ssh", "config")
 	before, err := os.Stat(config)
@@ -297,6 +304,7 @@ func TestAResumedSetupSkipsTheEntryStepWhenItIsCurrent(t *testing.T) {
 	if body := submitForm(t, pageURL, "/continue", nil); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("the resumed act must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step (#52)
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("a current block must still complete the flow, got %v", err)
 	}

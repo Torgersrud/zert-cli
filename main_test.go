@@ -142,6 +142,7 @@ func TestBareInteractiveStartsSetup(t *testing.T) {
 	if body := submitForm(t, pageURL, "/authenticate", theCustomerPair()); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("the bare spelling must drive the same ask, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step to the flow's end
 	if err := awaitDone(t, errCh); err != nil {
 		t.Fatalf("bare interactive zert ended with %v", err)
 	}

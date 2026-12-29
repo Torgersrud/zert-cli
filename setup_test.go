@@ -327,10 +327,10 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 		word     string
 		exit     int
 		wants    []string
-		form     bool // the retry form stays on the page
+		form     bool // a form stays on the page (the retry, or the ensure step's continue)
 		finishes bool // the flow ends
 	}{
-		{"ok", 0, []string{"Logged in as pat@example.com."}, false, true},
+		{"ok", 0, []string{"Logged in as pat@example.com.", "Your VM is ready."}, true, true},
 		{"bad-credentials", 1, []string{"That password doesn't match this account."}, true, false},
 		{"unprovisioned", 2, []string{"Your account isn't fully set up.", "Contact whoever invited you"}, false, false},
 		{"rate-limited", 3, []string{"Too many attempts", "wait a minute"}, true, false},
@@ -353,6 +353,11 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 				t.Fatalf("the %s outcome must offer a retry form = %v, got:\n%s", tc.word, tc.form, body)
 			}
 			if tc.finishes {
+				// the ok outcome lands on the ensure step's page; its
+				// button carries the flow past it to the end
+				if ready := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ready, "That's as far as this version") {
+					t.Fatalf("the ok outcome must carry past the ensure step, got:\n%s", ready)
+				}
 				if err := awaitDone(t, done); err != nil {
 					t.Fatalf("the ok outcome must finish the flow, got %v", err)
 				}
@@ -426,6 +431,9 @@ func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 	if !strings.Contains(body, "Logged in as bob@example.com.") {
 		t.Fatalf("continuing must land on the logged-in page, got:\n%s", body)
 	}
+	if ready := submitForm(t, pageURL, "/ready", nil); !strings.Contains(ready, "That's as far as this version") {
+		t.Fatalf("continuing as the stored account must carry past the ensure step, got:\n%s", ready)
+	}
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("continuing as the stored account must finish the flow, got %v", err)
 	}
@@ -448,6 +456,7 @@ func TestAnAbandonedWizardResumesPastAuthentication(t *testing.T) {
 	if body := submitForm(t, pageURL, "/authenticate", theCustomerPair()); !strings.Contains(body, "Logged in as pat@example.com.") {
 		t.Fatalf("the sign-in must land on the logged-in page, got:\n%s", body)
 	}
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step — the Customer abandoned the rest
 	awaitDone(t, done)
 	// act two: a fresh act on the same laptop resumes past the ask
 	runWizard(t, io.Discard)
@@ -509,8 +518,10 @@ func TestTheEmptyAskIsRefusedPlainly(t *testing.T) {
 // setupFlowPages drives one laptop through every page the flow can
 // render — the ask and each outcome on a fresh act, the key step's
 // every answer on the acts that follow (a finished step ends the
-// flow, so each answer needs its own act), and the stored account's
-// pages on the act that resumes — the family's whole corpus for the
+// flow, so each answer needs its own act), the stored account's pages
+// on the act that resumes, and the ensure step's waits and refusals
+// on their own acts — the family's whole corpus for the
+// wording and structure pins.
 // wording and structure pins.
 func setupFlowPages(t *testing.T) map[string]string {
 	t.Helper()
@@ -529,6 +540,9 @@ func setupFlowPages(t *testing.T) map[string]string {
 	// the sign-in registers this computer's key and says the old
 	// laptop was signed out
 	pages["ok"] = submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	// the ok drive lands on the ensure step's page; the button carries
+	// the flow past it to the flow's end
+	pages["ready"] = submitForm(t, pageURL, "/ready", nil)
 	awaitDone(t, done)
 	// the key step's other answers, each on its own act: a fresh
 	// account (no key to displace), a refused registration (the flow
@@ -536,6 +550,7 @@ func setupFlowPages(t *testing.T) map[string]string {
 	fs.pubkey = nil
 	done = runWizard(t, io.Discard)
 	pages["key fresh"] = submitForm(t, openerArg(t, openerLog, 2), "/continue", nil)
+	submitForm(t, openerArg(t, openerLog, 2), "/ready", nil) // carry past the ensure step (#52)
 	awaitDone(t, done)
 	fs.keyPostFail = 400
 	done = runWizard(t, io.Discard)
@@ -544,6 +559,7 @@ func setupFlowPages(t *testing.T) map[string]string {
 	fs.pubkey = strptr(theStoredPubKeyLine(t))
 	done = runWizard(t, io.Discard)
 	pages["key already"] = submitForm(t, openerArg(t, openerLog, 4), "/continue", nil)
+	submitForm(t, openerArg(t, openerLog, 4), "/ready", nil) // carry past the ensure step (#52)
 	awaitDone(t, done)
 	// the resumed act: the stored account's entry, its switch path,
 	// and the page continuing as it lands on
@@ -552,10 +568,48 @@ func setupFlowPages(t *testing.T) map[string]string {
 	pages["stored account"] = fetchPage(t, pageURL)
 	pages["switch"] = fetchPage(t, strings.TrimSuffix(pageURL, "/")+"/signin")
 	pages["continue as"] = submitForm(t, pageURL, "/continue", nil)
+	submitForm(t, pageURL, "/ready", nil) // carry past the ensure step to the flow's end
 	awaitDone(t, done)
+	// the ensure step's own pages (#52), each machine standing its own
+	// act on a fresh door fake — the resume above already carries the
+	// answered-as-is wait (the fake holds the machine act one placed);
+	// here are the woken wait and the two refusals. The refusals never
+	// finish their acts, so their wizards run until the test's cleanup
+	// cancels them.
+	openerAsk := 5
+	for name, act := range map[string]func(fs *fakeServer){
+		"ensure woken": func(fs *fakeServer) { fs.asleep = []string{"vmsleep"} },
+		"quota": func(fs *fakeServer) {
+			fs.live = []string{"vmtaken"}
+			fs.create = fakeQuotaRefusal
+		},
+		"ensure failed": func(fs *fakeServer) { fs.create = fakeUnansweredAsk },
+	} {
+		fs := newFakeServer(t)
+		act(fs)
+		if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
+			t.Fatal(err)
+		}
+		runWizard(t, io.Discard)
+		openerAsk++
+		pages[name] = submitForm(t, openerArg(t, openerLog, openerAsk), "/continue", nil)
+	}
+	// and the step's refusal when it never opens — no account to ask
+	// with on the retry path: the whole-page variant of the failed ask
+	if err := deleteCredentials(); err != nil {
+		t.Fatal(err)
+	}
+	runWizard(t, io.Discard)
+	openerAsk++
+	pages["ensure without an account"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/ensure", nil)
 	// the entry step's broken outcome (#51): a laptop whose ssh
 	// configuration refuses the write — the config path is a
 	// directory — meets the fact, the terminal way in, and the retry
+	// (the account-less act above took the stored account, so this
+	// act stores it again — the shared door's)
+	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Remove(filepath.Join(os.Getenv("HOME"), ".ssh", "config")); err != nil {
 		t.Fatal(err)
 	}
@@ -563,8 +617,8 @@ func setupFlowPages(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	runWizard(t, io.Discard)
-	pageURL = openerArg(t, openerLog, 6)
-	pages["the way in not prepared"] = submitForm(t, pageURL, "/continue", nil)
+	openerAsk++
+	pages["the way in not prepared"] = submitForm(t, openerArg(t, openerLog, openerAsk), "/continue", nil)
 	return pages
 }
 
@@ -577,6 +631,7 @@ func TestThePageFamilySpeaksNoImplementationNames(t *testing.T) {
 		for _, banned := range []string{
 			"hermes", "keygen", "ssh", "sandbox", "token", "stdin", "argv",
 			"wizard", "onboarding", "installer", "loopback", "http",
+			"vm123", "vmlive", "vmsleep", "vmtaken",
 		} {
 			if strings.Contains(page, banned) {
 				t.Fatalf("the %s page speaks %q — the family's law is plain words", name, banned)

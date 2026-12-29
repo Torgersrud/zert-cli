@@ -132,7 +132,8 @@ func TestSigningInLandsOnTheInstallOfferAndTheInstallPutsThePinnedBuildOnTheComp
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 
-	ask := submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	ask := submitForm(t, pageURL, "/ready", nil) // the ensure step's landed button carries the flow to the offer
 	for _, want := range []string{
 		"Now zert installs the agent's app on this computer — this can take a few minutes.",
 		`<form method="post" action="/desktop">`,
@@ -260,7 +261,14 @@ func TestThePinnedBuildAlreadyOnTheComputerSkipsTheStep(t *testing.T) {
 		t.Fatalf("a laptop with the pinned build installed must skip the install step, got:\n%s", landed)
 	}
 	if !strings.Contains(landed, "Logged in as bob@example.com.") {
-		t.Fatalf("the skipped step must land on the flow's end page, got:\n%s", landed)
+		t.Fatalf("the continue-as must land on the ensure step's page, got:\n%s", landed)
+	}
+	ready := submitForm(t, pageURL, "/ready", nil) // the ensure step's landed button carries the flow on
+	if strings.Contains(ready, "Install the app") {
+		t.Fatalf("a laptop with the pinned build installed must skip the install step, got:\n%s", ready)
+	}
+	if !strings.Contains(ready, "Logged in as bob@example.com.") {
+		t.Fatalf("the skipped step must land on the flow's end page, got:\n%s", ready)
 	}
 	if err := awaitDone(t, done); err != nil {
 		t.Fatalf("the skipped step must finish the flow, got %v", err)
@@ -292,6 +300,10 @@ func TestAnOlderBuildDoesNotCountAndIsReplacedByThePinnedOne(t *testing.T) {
 	pageURL := openerArg(t, openerLog, 1)
 
 	ask := submitForm(t, pageURL, "/continue", nil)
+	if !strings.Contains(ask, "Your VM is ready.") {
+		t.Fatalf("the continue-as must land on the ensure step's page, got:\n%s", ask)
+	}
+	ask = submitForm(t, pageURL, "/ready", nil) // the ensure step's landed button carries the flow to the offer
 	if !strings.Contains(ask, "Install the app") {
 		t.Fatalf("an older build is not the pinned build — the step must run, got:\n%s", ask)
 	}
@@ -327,7 +339,8 @@ func TestAnAbandonedInstallStepResumesAtItsOffer(t *testing.T) {
 	pageURL := openerArg(t, openerLog, 1)
 
 	// act one: the sign-in finishes, the Customer walks away at the offer
-	ask := submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	ask := submitForm(t, pageURL, "/ready", nil) // the ensure step's landed button carries the flow to the offer
 	if !strings.Contains(ask, "Install the app") {
 		t.Fatalf("the first act must land on the install offer, got:\n%s", ask)
 	}
@@ -338,7 +351,9 @@ func TestAnAbandonedInstallStepResumesAtItsOffer(t *testing.T) {
 	}
 	// act two: a fresh act resumes at the offer, past the password ask
 	runWizard(t, io.Discard)
-	resumed := submitForm(t, openerArg(t, openerLog, 2), "/continue", nil)
+	resumedPageURL := openerArg(t, openerLog, 2)
+	submitForm(t, resumedPageURL, "/continue", nil)
+	resumed := submitForm(t, resumedPageURL, "/ready", nil) // carry past the ensure step (#52)
 	if !strings.Contains(resumed, "Install the app") {
 		t.Fatalf("the resumed act must land on the install offer, got:\n%s", resumed)
 	}
@@ -357,7 +372,8 @@ func desktopStepPages(t *testing.T) map[string]string {
 	_, rewrite := stubBuildHost(t, refuseTheBuild)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
-	pages["offer"] = submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	submitForm(t, pageURL, "/authenticate", theCustomerPair())
+	pages["offer"] = submitForm(t, pageURL, "/ready", nil) // the ensure step's landed button carries the flow to the offer
 	pages["refused download"] = submitForm(t, pageURL, "/desktop", nil)
 	rewrite(serveTheBuild)
 	pages["done"] = submitForm(t, pageURL, "/desktop", nil)
@@ -365,7 +381,9 @@ func desktopStepPages(t *testing.T) map[string]string {
 	// the laptop now has the pinned build: the next act resumes past
 	// the step
 	runWizard(t, io.Discard)
-	pages["resumed past the step"] = submitForm(t, openerArg(t, openerLog, 2), "/continue", nil)
+	resumedPageURL := openerArg(t, openerLog, 2)
+	submitForm(t, resumedPageURL, "/continue", nil)
+	pages["resumed past the step"] = submitForm(t, resumedPageURL, "/ready", nil)
 	return pages
 }
 

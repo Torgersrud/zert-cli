@@ -157,13 +157,14 @@ func desktopInstall(ctx context.Context) error {
 // desktopStep is the Desktop-install step's entry (#53): a computer
 // that already has the pinned build completes the step at once —
 // resuming skips the download — and a computer without it meets the
-// offer. keyNotes are the key step's sentences (#50), carried onto
-// whichever page this act lands on. The step after this one (#54's
-// handover) takes over where the flow completes today.
-func (w *wizard) desktopStep(rw http.ResponseWriter, email string, keyNotes ...string) {
+// offer. Either way the flow's last step — the handover (#54) — is
+// what runs next: the gate pre-checked once, then the Desktop
+// launched at the stable name, then the act ends. keyNotes are the
+// key step's sentences (#50), carried onto the install offer — the
+// first page a fresh sign-in lands on when the app is missing.
+func (w *wizard) desktopStep(rw http.ResponseWriter, keyNotes ...string) {
 	if desktopIsInstalled() {
-		renderPage(rw, setupContinuePage(email, keyNotes...))
-		w.stepComplete()
+		w.handoverStep(rw)
 		return
 	}
 	renderPage(rw, setupDesktopPage("", keyNotes...))
@@ -172,12 +173,13 @@ func (w *wizard) desktopStep(rw http.ResponseWriter, email string, keyNotes ...s
 // installDesktop is the step's one action: put the pinned build on
 // this computer. A download that fails — the proxy, the odd network, a
 // full disk — says so in plain words with the retry right on the page:
-// never a dead end.
+// never a dead end. A finished install hands the flow to the handover
+// (#54): the app is on the computer, so the gate is pre-checked and
+// the Desktop launched — the done state is the agent window itself.
 func (w *wizard) installDesktop(rw http.ResponseWriter, r *http.Request) {
 	if err := desktopInstall(r.Context()); err != nil {
 		renderPage(rw, setupDesktopPage(setupDesktopFailed))
 		return
 	}
-	renderPage(rw, setupDesktopDonePage())
-	w.stepComplete()
+	w.handoverStep(rw)
 }

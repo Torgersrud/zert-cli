@@ -121,9 +121,10 @@ type wizard struct {
 }
 
 // stepComplete ends the flow. The steps that follow a finished
-// sign-in (#50–#53 — the key step, then the steps afterSignIn runs)
-// each complete into the next, and the last of them — the
-// Desktop-install step (#53) — ends the flow here.
+// sign-in (#50–#54 — the key step, then the steps afterSignIn runs)
+// each complete into the next, and the last of them — the handover
+// (#54) — ends the flow here: the Desktop is launched, and the agent
+// window is the done state.
 func (w *wizard) stepComplete() {
 	w.doneOnce.Do(func() { close(w.flowDone) })
 }

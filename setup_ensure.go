@@ -86,16 +86,13 @@ func (w *wizard) ensure(rw http.ResponseWriter, r *http.Request) {
 	w.ensureStep(rw, email, w.keyNotes...)
 }
 
-// ready is the landed page's continue: the machine is ensured, and
-// the steps that follow (#53's Desktop install) run now, as the
-// account stored on this computer, carrying the key step's notes
-// onto the pages the rest of the act lands on.
+// ready is the landed page's continue — and the handover's retry
+// route (#54): the machine is ensured, and the steps that follow
+// (#53's Desktop install, #54's handover) run now, as the laptop
+// stands, carrying the key step's notes onto the install offer when
+// the app is still missing.
 func (w *wizard) ready(rw http.ResponseWriter, r *http.Request) {
-	email := ""
-	if c, err := loadCredentials(); err == nil {
-		email = c.Email
-	}
-	w.desktopStep(rw, email, w.keyNotes...)
+	w.desktopStep(rw, w.keyNotes...)
 }
 
 // ensureStanding picks the standing words the page renders while the

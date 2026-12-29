@@ -39,6 +39,15 @@ func (w *wizard) afterSignIn(rw http.ResponseWriter, email string, keyNotes ...s
 	w.ensureStep(rw, email, keyNotes...)
 }
 
+// stableName is the one word the ssh configuration carries forever —
+// the Host the managed block below writes, `ssh zert` the way in —
+// the config's own spelling of the glossary's Stable name (whose
+// sentinel, tunnelMe, is tunnel.go's). Every path into the Customer's
+// machine that targets it — the gate pre-check's probe, the Desktop's
+// connection — dials this word; the raw id has no spelling anywhere
+// a Customer or a child process can see.
+const stableName = "zert"
+
 // sshEntryBeginMarker and sshEntryEndMarker fence the managed block
 // Setup owns: everything between them is replaced whole on the next
 // run, and nothing outside them is ever modified. The words are the
@@ -67,7 +76,7 @@ func sshConfigPath() (string, error) {
 // shares — fenced by the markers.
 func sshEntryBlock() string {
 	return sshEntryBeginMarker + "\n" +
-		"Host zert\n" +
+		"Host " + stableName + "\n" +
 		"  User user\n" +
 		"  " + proxyCommand(selfExe(), tunnelMe) + "\n" +
 		"  StrictHostKeyChecking accept-new\n" +

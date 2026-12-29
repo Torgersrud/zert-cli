@@ -43,6 +43,17 @@ type fakeServer struct {
 	mu          sync.Mutex
 	deleted     []string
 	keyUploaded string
+	// keyUploads is every public key line POST /v1/me/key heard, in
+	// order — the reading half for the Setup flow's resume pin, which
+	// must tell a skipped registration (no new line) from a repeated
+	// one. keyPostFail, when set, is the status the endpoint refuses
+	// with — the Setup suite's refused-registration page. keyPostDead,
+	// when set, is the wire the transport loses: the endpoint closes
+	// the connection without an answer — the Setup suite's
+	// register-failure page, whose machine reason must never render.
+	keyUploads  []string
+	keyPostFail int
+	keyPostDead bool
 	pubkey      *string        // what /v1/me reports
 	live        []string       // sandbox ids reported as live by GET /v1/vm
 	asleep      []string       // ids reported as asleep on the real wire: live=true (Live includes Asleep), asleep=true, no clock (the door answers expires_at null)
@@ -84,7 +95,27 @@ func newFakeServer(t *testing.T) *fakeServer {
 		json.NewDecoder(r.Body).Decode(&body)
 		fs.mu.Lock()
 		fs.keyUploaded = body["pubkey"]
+		fs.keyUploads = append(fs.keyUploads, body["pubkey"])
+		code := fs.keyPostFail
+		dead := fs.keyPostDead
 		fs.mu.Unlock()
+		if dead {
+			// the transport's own failure shape: a connection that
+			// closes before any answer — the client reads a raw
+			// network error, the words a page must refuse
+			hj, ok := w.(http.Hijacker)
+			if ok {
+				if conn, _, err := hj.Hijack(); err == nil {
+					conn.Close()
+					return
+				}
+			}
+			panic(http.ErrAbortHandler)
+		}
+		if code != 0 {
+			http.Error(w, `{"detail":"the server did not accept this computer's key"}`, code)
+			return
+		}
 		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("/v1/vm", func(w http.ResponseWriter, r *http.Request) {
@@ -209,6 +240,15 @@ func (fs *fakeServer) ensureCounts() (asks int, placed []string) {
 	fs.mu.Lock()
 	defer fs.mu.Unlock()
 	return fs.ensureAsks, append([]string(nil), fs.placed...)
+}
+
+// keyPosts reads the fake's key-register bookkeeping in one locked
+// pass: every public key line the account's key endpoint heard, in
+// order.
+func (fs *fakeServer) keyPosts() []string {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	return append([]string(nil), fs.keyUploads...)
 }
 
 // TestFakeSpeaksTheSleepersWire pins the fake's sleeper row to the

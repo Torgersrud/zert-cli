@@ -93,6 +93,130 @@ func TestLoginRejectsInsecureHostBeforeNetwork(t *testing.T) {
 	}
 }
 
+// --- the baked default's place in the host chain (#48) --------------------
+//
+// The binary carries its server, so the chain is: the --host flag, then
+// $ZERT_HOST, then stored credentials, then the baked default. The flag
+// and the env var stay hidden dev/ops escapes — no customer-facing
+// words point at them — and a logged-in Customer's stored host still
+// wins over the baked one. Each test below pins one link of that order,
+// driving cmdLogin from the outside with the suite's stub servers: the
+// baked default is pointed at a stub (the seam httpClient already is),
+// and the loser of each link is a recording stub that must stay uncalled.
+
+// TestLoginWithNothingReachesTheBakedHost pins the fresh-laptop fact the
+// ticket is: no --host, no $ZERT_HOST, no stored credentials — the login
+// reaches the baked default instead of refusing with "no server".
+func TestLoginWithNothingReachesTheBakedHost(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("ZERT_HOST", "")
+	ts := stubLogin(t, 200, map[string]any{"token": "tok-abc", "ssh_pubkey": nil})
+	defer ts.Close()
+	overridePrompts(t, "bob@example.com", "hunter2")
+	oldHost := defaultHost
+	defaultHost = ts.URL
+	t.Cleanup(func() { defaultHost = oldHost })
+
+	if err := cmdLogin(nil); err != nil {
+		t.Fatalf("a fresh laptop must reach the baked host, got %v", err)
+	}
+	c, err := loadCredentials()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Host != ts.URL {
+		t.Fatalf("login must land on the baked default, saved %q", c.Host)
+	}
+}
+
+// TestLoginStoredHostWinsOverTheBakedOne pins the chain's third link
+// ahead of its fourth: a logged-in Customer's stored host is the one the
+// next login reaches, and the baked default must not displace it — the
+// recording stub playing the baked server must stay uncalled.
+func TestLoginStoredHostWinsOverTheBakedOne(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("ZERT_HOST", "")
+	stored := stubLogin(t, 200, map[string]any{"token": "tok-stored"})
+	defer stored.Close()
+	baked, bakedRec := stubLoginRecording(t, 200, map[string]any{"token": "tok-baked"})
+	if err := saveCredentials(&Credentials{Host: stored.URL, Email: "bob@example.com", Token: "stale"}); err != nil {
+		t.Fatal(err)
+	}
+	overridePrompts(t, "bob@example.com", "hunter2")
+	oldHost := defaultHost
+	defaultHost = baked.URL
+	t.Cleanup(func() { defaultHost = oldHost })
+
+	if err := cmdLogin(nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, calls := bakedRec.seen(); calls != 0 {
+		t.Fatalf("the baked default must not displace the stored host: %d calls", calls)
+	}
+	c, err := loadCredentials()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Host != stored.URL {
+		t.Fatalf("the stored host must win, saved %q", c.Host)
+	}
+}
+
+// TestLoginFlagBeatsEnvHost pins the chain's first link: an explicit
+// --host wins over $ZERT_HOST — both keep working as the hidden dev/ops
+// escapes they are, in the order they've had.
+func TestLoginFlagBeatsEnvHost(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	flagged := stubLogin(t, 200, map[string]any{"token": "tok-abc"})
+	defer flagged.Close()
+	env, envRec := stubLoginRecording(t, 200, map[string]any{"token": "tok-env"})
+	t.Setenv("ZERT_HOST", env.URL)
+	overridePrompts(t, "bob@example.com", "hunter2")
+
+	if err := cmdLogin([]string{"--host", flagged.URL}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, calls := envRec.seen(); calls != 0 {
+		t.Fatalf("the flag must outrank the env var: %d calls", calls)
+	}
+	c, err := loadCredentials()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Host != flagged.URL {
+		t.Fatalf("the flag's host must win, saved %q", c.Host)
+	}
+}
+
+// TestLoginEnvBeatsStoredHost pins the chain's second link: $ZERT_HOST
+// wins over the stored credentials' host, the dev/ops escape doing its
+// job ahead of whatever a previous login stored.
+func TestLoginEnvBeatsStoredHost(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	env := stubLogin(t, 200, map[string]any{"token": "tok-env"})
+	defer env.Close()
+	stored, storedRec := stubLoginRecording(t, 200, map[string]any{"token": "tok-stored"})
+	if err := saveCredentials(&Credentials{Host: stored.URL, Email: "bob@example.com", Token: "stale"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ZERT_HOST", env.URL)
+	overridePrompts(t, "bob@example.com", "hunter2")
+
+	if err := cmdLogin(nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, calls := storedRec.seen(); calls != 0 {
+		t.Fatalf("the env var must outrank the stored host: %d calls", calls)
+	}
+	c, err := loadCredentials()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Host != env.URL {
+		t.Fatalf("the env var's host must win, saved %q", c.Host)
+	}
+}
+
 func TestMeSessionExpiredMapping(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"detail":"invalid or expired token"}`, 401)

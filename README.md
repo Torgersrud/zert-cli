@@ -32,6 +32,7 @@ Prebuilt binaries for every platform are on the
 ## Quickstart
 
 ```sh
+zert setup                      # new laptop: one act to your agent's window
 zert login
 zert vm                         # ssh into your VM (leaving never ends it)
 zert ./myproject                # run a zert vm with your repo
@@ -45,6 +46,14 @@ zert kill <id>                  # end a VM
 zert kill all                   # end all your VMs
 zert --version
 ```
+
+`zert setup` is the one act for a new laptop: it opens a page in your
+browser that walks you through everything — logging in, making this
+laptop's key, preparing the way into your machine, ensuring your VM,
+installing the agent's app — and ends with the agent's window open,
+nothing left to launch. You can close the terminal as soon as the
+browser takes over. Running `zert` afterwards is the same act: a
+laptop already set up skips the walk and goes straight to the agent.
 
 `zert ./myproject` copies your project into your VM and drops you into
 an ssh session afterwards: one is placed if you have none, a sleeping
@@ -119,7 +128,8 @@ The bare `zert` answer names the commands that matter; these are the rest:
 ## Configuration
 
 - Credentials live in `~/.config/zert/credentials`
-- Server host resolution: `--host` flag > `$ZERT_HOST` > stored credentials.
+- Server host resolution: `--host` flag > `$ZERT_HOST` > stored
+  credentials > the baked default (`https://demo.zert.no`).
 - `$ZERT_TUNNEL_TOKEN` is an internal handoff used by the hidden
   `zert tunnel` ProxyCommand child — you never set it yourself.
 

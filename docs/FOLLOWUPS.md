@@ -65,3 +65,64 @@ is data, and this is an answer in words").
   (key.go) and `ensurePubkey`'s "uploaded ssh pubkey (…)" (vm.go)
   never joined the D shapes — no fold-in ticket owned either render
   site.
+
+## Setup (ADR-0007) — deliberately deferred
+
+Each item is out of scope for the Setup act by ADR-0007's decision;
+none is lost, and each names where it lands when taken up.
+
+### Ongoing dashboard (status, lease, kill in the GUI)
+
+The wizard ends at the agent window; it is not a control surface —
+status, lease and kill stay the CLI's, in the wording they already
+have (ADR-0007's rejected "ongoing dashboard"). When taken up, the
+dashboard lands in the GUI the Setup pages establish — buttons beside
+the same truths the CLI words, never a second wording family.
+
+### Business SSO (server-side first)
+
+The wizard's authenticate step sits behind one seam so an SSO method
+can drop in without rework — but the server has no SSO surface at all
+(no OIDC/SAML/OAuth; accounts are invite-only, operator-created). The
+follow-up is the server's: an org/SSO story (OIDC redirect or device
+flow) before the client seam has anything to call.
+
+### Branded zert app bundling the Desktop
+
+Setup downloads and installs the pinned upstream Hermes Desktop. The
+recorded end-goal — the zert app bundling a pinned Desktop, a tested
+pair with the Template's hermes — is a fork/branding/release project,
+v2+.
+
+### `.app` bundle, signing, notarization
+
+Bare interactive `zert` makes double-clicking the binary work for
+brew- or ops-installed users, but a *downloaded* binary still meets
+Gatekeeper's "developer cannot be verified" wall — only a signed,
+notarized `.app` clears it. That is an ops task (Apple Developer ID,
+signing secrets in CI, a cask in the tap), not a code task.
+
+### Baked host rename
+
+The binary bakes `https://demo.zert.no` as the default host
+(`--host`/`$ZERT_HOST` remain hidden escapes). `demo` reads interim
+for a business market; when the production or per-tenant host story
+settles, the rename is a one-line constant change plus a release.
+
+### Local-hermes ssh-backend automation
+
+Setup writes the way into the VM — the stable-name entry — and leaves
+the author's own local-hermes topology (`~/.hermes/.env` writing)
+unautomated: the VM already ships its agent configured and keyed, so
+the Customer needs none of it (ADR-0007's rejected option). It stays
+a CLI path; if ever taken up it lands as a developer-side CLI
+convenience, never on the Setup surface.
+
+### Second agent in the catalog
+
+The design keeps a one-entry seam: the pinned tested pair — one
+agent, one Desktop (`setup_desktop.go`'s pins, in lockstep with the
+server template) — and only the hermes pair ships. A second agent in
+the catalog lands as a second pin beside the first when taken up: a
+release act on both sides of the new pair, the same lockstep law the
+first pin already carries.

@@ -33,11 +33,26 @@ const (
 	setupUnprovisionedFact = "Your account isn't fully set up."
 	setupUnprovisionedWay  = "Contact whoever invited you — they can finish setting it up."
 
-	// setupContinueIntro words where a finished sign-in lands today:
-	// authentication is the flow's last step in this build. The
-	// steps that follow (#50–#53) replace this sentence with their
-	// own pages.
+	// setupContinueIntro words the flow's current end: the key step
+	// (#50) is the last step this build has, and the page says so in
+	// the family's words. The steps that follow (#51–#53) replace
+	// this sentence with their own pages.
 	setupContinueIntro = "That's as far as this version of Setup goes — the steps that follow arrive with an update."
+
+	// The key step's sentences (#50) — the one-laptop law (ADR-0005)
+	// in the Customer's words, and never the word keygen or any
+	// implementation name.
+	setupKeyMade = "zert made a key for this computer and added it to your account."
+
+	// setupKeyDisplaced words what registering this computer's key did
+	// to the laptop before it: signed it out, at once, no confirm
+	// anywhere — never a silent surprise (#47's story 12).
+	setupKeyDisplaced = "Your old laptop was signed out so this one could take its place."
+
+	// setupKeyAlready words the resumed act's skip: the account
+	// already holds this very computer's key, so nothing is
+	// registered again.
+	setupKeyAlready = "This computer's key is already with your account."
 )
 
 // setupWentWrongNotice words the outcome the engine words itself
@@ -122,13 +137,43 @@ func setupStoredAccountPage(email string) string {
 	return setupPage(body)
 }
 
-// setupContinuePage is where a finished sign-in lands — and the slot
-// the steps that follow (#50–#53) take over: today the flow ends
-// here, and the page says so in the family's words.
-func setupContinuePage(email string) string {
+// setupKeyWentWrong words the key step's refusal the way the ask
+// words the login engine's own failure: the fact in the family's
+// voice, the reason that earned it riding beside — sanitized and
+// escaped here, where it enters the family.
+func setupKeyWentWrong(reason string) string {
+	if reason == "" {
+		return "Preparing this computer didn't work."
+	}
+	return "Preparing this computer didn't work: " + html.EscapeString(sanitize(reason)) + "."
+}
+
+// setupKeyReadyPage is where the key step lands (#50): the account
+// holds this computer's key — the sentence says whether it was
+// freshly registered or was already there on a resumed act — with
+// the one-laptop law's cost said plainly when registering signed an
+// old laptop out, and the flow's current end worded below.
+func setupKeyReadyPage(email, keySentence string, displaced bool) string {
 	body := setupHeading +
 		"<p>Logged in as " + html.EscapeString(email) + ".</p>\n" +
-		"<p>" + setupContinueIntro + "</p>\n"
+		"<p>" + keySentence + "</p>\n"
+	if displaced {
+		body += "<p>" + setupKeyDisplaced + "</p>\n"
+	}
+	body += "<p>" + setupContinueIntro + "</p>\n"
+	return setupPage(body)
+}
+
+// setupKeyFailedPage words the key step's refusal: the family's fact
+// with the reason riding beside it (setupKeyWentWrong), and the retry
+// one press away — a refused registration is a retry, not a dead
+// end.
+func setupKeyFailedPage(notice string) string {
+	body := setupHeading +
+		"<p>" + notice + "</p>\n" +
+		"<form method=\"post\" action=\"/prepare-key\">\n" +
+		"<button type=\"submit\">Try again</button>\n" +
+		"</form>\n"
 	return setupPage(body)
 }
 

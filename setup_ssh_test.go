@@ -80,6 +80,7 @@ func oneManagedBlock(t *testing.T, content, why string) string {
 // file are private to the Customer.
 func TestTheStableNameEntryIsWrittenAsSetupOwnsIt(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the flow's end now carries past the Desktop-install step (#53)
 	sshDir := filepath.Join(os.Getenv("HOME"), ".ssh")
 	if _, err := os.Stat(sshDir); !os.IsNotExist(err) {
 		t.Fatalf("the fresh laptop starts with no ssh folder, got %v", err)
@@ -114,6 +115,7 @@ func TestTheStableNameEntryIsWrittenAsSetupOwnsIt(t *testing.T) {
 // lands at the file's end as a new part, not a rewrite.
 func TestHandLinesStayByteForByteWhenTheBlockIsNew(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the flow's end now carries past the Desktop-install step (#53)
 	handWritten := "Host zert\n" +
 		"  ProxyCommand /usr/local/bin/zert tunnel me\n" +
 		"\n" +
@@ -148,6 +150,7 @@ func TestHandLinesStayByteForByteWhenTheBlockIsNew(t *testing.T) {
 // whoever wrote them.
 func TestSetupReplacesItsBlockWholeAndTouchesNothingElse(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the flow's end now carries past the Desktop-install step (#53)
 	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
@@ -192,6 +195,7 @@ func TestSetupReplacesItsBlockWholeAndTouchesNothingElse(t *testing.T) {
 // the current one, and the flow completes both times.
 func TestExactlyOneManagedBlockAfterTwoRuns(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the flow's end now carries past the Desktop-install step (#53)
 	// act one: the whole flow on a fresh laptop
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -221,6 +225,7 @@ func TestExactlyOneManagedBlockAfterTwoRuns(t *testing.T) {
 // retry, once the laptop is fixed, finishes the step.
 func TestTheUnwritableWayInIsSaidPlainlyAndTheRetryWorks(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the retry carries the flow past the Desktop-install step (#53)
 	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
@@ -272,6 +277,7 @@ func TestTheUnwritableWayInIsSaidPlainlyAndTheRetryWorks(t *testing.T) {
 // so an abandoned Setup never redoes a finished step.
 func TestAResumedSetupSkipsTheEntryStepWhenItIsCurrent(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the flow's end now carries past the Desktop-install step (#53)
 	// act one: the sign-in finishes and the entry is written
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)

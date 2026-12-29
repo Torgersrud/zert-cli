@@ -33,10 +33,10 @@ const (
 	setupUnprovisionedFact = "Your account isn't fully set up."
 	setupUnprovisionedWay  = "Contact whoever invited you — they can finish setting it up."
 
-	// setupContinueIntro words where the finished steps land today:
-	// the stable-name entry (#51) is the last step this build runs.
-	// The steps that follow it replace this sentence with their own
-	// pages.
+	// setupContinueIntro words where the flow's current end lands:
+	// the Desktop-install step is the flow's last step in this
+	// build. The step that follows (#54's handover) replaces this
+	// sentence with its own page.
 	setupContinueIntro = "That's as far as this version of Setup goes — the steps that follow arrive with an update."
 
 	// setupEntryFact and setupEntryWay word the stable-name entry
@@ -163,5 +163,46 @@ func setupUnprovisionedPage() string {
 	body := setupHeading +
 		"<p>" + setupUnprovisionedFact + "</p>\n" +
 		"<p>" + setupUnprovisionedWay + "</p>\n"
+	return setupPage(body)
+}
+
+// The Desktop-install step's sentences (#53): the agent Desktop in the
+// Customer's words — the agent's app, never the implementation's own
+// name (the glossary's Agent law).
+const (
+	setupDesktopAsk = "Now zert installs the agent's app on this computer — this can take a few minutes."
+
+	setupDesktopFailed = "The download didn't work — check this computer's internet connection, then try again."
+
+	setupDesktopDone = "The agent's app is on this computer."
+)
+
+// setupDesktopPage is the Desktop-install step's offer: one button
+// does the download. notice, when set, is the sentence a failed
+// attempt earned — and the button becomes the retry, so a download
+// that fails is never a dead end.
+func setupDesktopPage(notice string) string {
+	button := "Install the app"
+	if notice != "" {
+		button = "Try again"
+	}
+	body := setupHeading +
+		"<p>" + setupDesktopAsk + "</p>\n"
+	if notice != "" {
+		body += "<p>" + notice + "</p>\n"
+	}
+	body += "<form method=\"post\" action=\"/desktop\">\n" +
+		"<button type=\"submit\">" + button + "</button>\n" +
+		"</form>\n"
+	return setupPage(body)
+}
+
+// setupDesktopDonePage is where a finished install lands today: the
+// app is on the computer, and the flow's current end says so in the
+// words it already had — the handover step (#54) replaces the tail.
+func setupDesktopDonePage() string {
+	body := setupHeading +
+		"<p>" + setupDesktopDone + "</p>\n" +
+		"<p>" + setupContinueIntro + "</p>\n"
 	return setupPage(body)
 }

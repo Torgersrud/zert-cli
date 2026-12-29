@@ -80,6 +80,7 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 	mux.HandleFunc("GET /signin", w.signIn)
 	mux.HandleFunc("POST /authenticate", w.authenticate)
 	mux.HandleFunc("POST /continue", w.continueAs)
+	mux.HandleFunc("POST /desktop", w.installDesktop)
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -114,7 +115,8 @@ type wizard struct {
 
 // stepComplete ends the flow. The steps that follow a finished
 // sign-in (#50–#53, run by afterSignIn) each complete into the next,
-// and the last of them ends the flow here.
+// and the last of them — the Desktop-install step (#53) — ends the
+// flow here.
 func (w *wizard) stepComplete() {
 	w.doneOnce.Do(func() { close(w.flowDone) })
 }

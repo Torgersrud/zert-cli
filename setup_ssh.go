@@ -24,16 +24,15 @@ import (
 
 // afterSignIn is where a finished sign-in lands: the steps that
 // follow authentication (#50–#53) run here, each completing into the
-// next. This build runs the one this ticket owns — the stable-name
-// entry — and the flow ends when it is done, whether it wrote the
-// block now or found it current and skipped.
+// next. This build runs the stable-name entry and completes into the
+// Desktop-install step (#53), which ends the flow — each step doing
+// its work now or finding it done and skipping.
 func (w *wizard) afterSignIn(rw http.ResponseWriter, email string) {
 	if err := ensureSSHEntry(); err != nil {
 		renderPage(rw, setupEntryNotWrittenPage())
 		return
 	}
-	renderPage(rw, setupContinuePage(email))
-	w.stepComplete()
+	w.desktopStep(rw, email)
 }
 
 // sshEntryBeginMarker and sshEntryEndMarker fence the managed block

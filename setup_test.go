@@ -517,6 +517,18 @@ func setupFlowPages(t *testing.T) map[string]string {
 	pages["switch"] = fetchPage(t, strings.TrimSuffix(pageURL, "/")+"/signin")
 	pages["continue as"] = submitForm(t, pageURL, "/continue", nil)
 	awaitDone(t, done)
+	// the entry step's broken outcome (#51): a laptop whose ssh
+	// configuration refuses the write — the config path is a
+	// directory — meets the fact, the terminal way in, and the retry
+	if err := os.Remove(filepath.Join(os.Getenv("HOME"), ".ssh", "config")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(os.Getenv("HOME"), ".ssh", "config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runWizard(t, io.Discard)
+	pageURL = openerArg(t, openerLog, 3)
+	pages["the way in not prepared"] = submitForm(t, pageURL, "/continue", nil)
 	return pages
 }
 

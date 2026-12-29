@@ -291,6 +291,7 @@ func TestTheAskSitsInTheBrowserNotTheTerminal(t *testing.T) {
 // nothing credential-shaped rides argv or any URL.
 func TestTheCredentialsReachTheEngineByStdinNeverArgv(t *testing.T) {
 	openerLog, loginLog := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 
@@ -336,6 +337,7 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 	} {
 		t.Run(tc.word, func(t *testing.T) {
 			openerLog, _ := fakeSetupEnv(t)
+			preInstallThePinnedBuild(t) // the ok outcome carries past the install step (#53)
 			t.Setenv("FAKE_LOGIN_WORD", tc.word)
 			t.Setenv("FAKE_LOGIN_EXIT", strconv.Itoa(tc.exit))
 			done := runWizard(t, io.Discard)
@@ -413,6 +415,7 @@ func TestSwitchingAccountReachesTheAsk(t *testing.T) {
 // password — the flow picks up the stored account and finishes.
 func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 	openerLog, loginLog, fs := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t) // the continue-as drive carries past the install step (#53)
 	if err := saveCredentials(&Credentials{Host: fs.URL, Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
@@ -437,6 +440,7 @@ func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 // account's continue-as offer, never at the password form.
 func TestAnAbandonedWizardResumesPastAuthentication(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	// act one: the sign-in finishes, the flow ends there — the
 	// Customer closed the page and abandoned the rest
 	done := runWizard(t, io.Discard)
@@ -512,6 +516,7 @@ func setupFlowPages(t *testing.T) map[string]string {
 	t.Helper()
 	pages := map[string]string{}
 	openerLog, _, fs := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t) // the ok and continue-as drives carry past the install step (#53)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 	pages["ask"] = fetchPage(t, pageURL)
@@ -548,6 +553,18 @@ func setupFlowPages(t *testing.T) map[string]string {
 	pages["switch"] = fetchPage(t, strings.TrimSuffix(pageURL, "/")+"/signin")
 	pages["continue as"] = submitForm(t, pageURL, "/continue", nil)
 	awaitDone(t, done)
+	// the entry step's broken outcome (#51): a laptop whose ssh
+	// configuration refuses the write — the config path is a
+	// directory — meets the fact, the terminal way in, and the retry
+	if err := os.Remove(filepath.Join(os.Getenv("HOME"), ".ssh", "config")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(os.Getenv("HOME"), ".ssh", "config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runWizard(t, io.Discard)
+	pageURL = openerArg(t, openerLog, 6)
+	pages["the way in not prepared"] = submitForm(t, pageURL, "/continue", nil)
 	return pages
 }
 

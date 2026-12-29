@@ -33,10 +33,10 @@ const (
 	setupUnprovisionedFact = "Your account isn't fully set up."
 	setupUnprovisionedWay  = "Contact whoever invited you — they can finish setting it up."
 
-	// setupContinueIntro words the flow's current end: the key step
-	// (#50) is the last step this build has, and the page says so in
-	// the family's words. The steps that follow (#51–#53) replace
-	// this sentence with their own pages.
+	// setupContinueIntro words where the flow's current end lands:
+	// the Desktop-install step is the flow's last step in this
+	// build. The step that follows (#54's handover) replaces this
+	// sentence with its own page.
 	setupContinueIntro = "That's as far as this version of Setup goes — the steps that follow arrive with an update."
 
 	// The key step's sentences (#50) — the one-laptop law (ADR-0005)
@@ -53,6 +53,15 @@ const (
 	// already holds this very computer's key, so nothing is
 	// registered again.
 	setupKeyAlready = "This computer's key is already with your account."
+
+	// setupEntryFact and setupEntryWay word the stable-name entry
+	// step's broken outcome (#51): the fact in the family's voice —
+	// the machine's own reason (paths, permissions) is machine-speak
+	// the family bans, so it never renders — and the emergency exit
+	// every broken step offers (ADR-0007): the terminal Entry needs
+	// no preparation.
+	setupEntryFact = "zert couldn't prepare the way into your machine."
+	setupEntryWay  = "You can still get in from the terminal: zert vm."
 )
 
 // setupWentWrongNotice words the outcome the engine words itself
@@ -148,17 +157,16 @@ func setupKeyWentWrong(reason string) string {
 	return "Preparing this computer didn't work: " + html.EscapeString(sanitize(reason)) + "."
 }
 
-// setupKeyReadyPage is where the key step lands (#50): the account
-// holds this computer's key — the sentence says whether it was
-// freshly registered or was already there on a resumed act — with
-// the one-laptop law's cost said plainly when registering signed an
-// old laptop out, and the flow's current end worded below.
-func setupKeyReadyPage(email, keySentence string, displaced bool) string {
+// setupContinuePage is where the finished steps land — and the slot
+// the steps that follow (#54's handover) take over: the key step's
+// notes (#50) ride here from the step that made them, the flow ends
+// after the Desktop-install step, and the page says so in the
+// family's words.
+func setupContinuePage(email string, notes ...string) string {
 	body := setupHeading +
-		"<p>Logged in as " + html.EscapeString(email) + ".</p>\n" +
-		"<p>" + keySentence + "</p>\n"
-	if displaced {
-		body += "<p>" + setupKeyDisplaced + "</p>\n"
+		"<p>Logged in as " + html.EscapeString(email) + ".</p>\n"
+	for _, note := range notes {
+		body += "<p>" + note + "</p>\n"
 	}
 	body += "<p>" + setupContinueIntro + "</p>\n"
 	return setupPage(body)
@@ -166,12 +174,26 @@ func setupKeyReadyPage(email, keySentence string, displaced bool) string {
 
 // setupKeyFailedPage words the key step's refusal: the family's fact
 // with the reason riding beside it (setupKeyWentWrong), and the retry
-// one press away — a refused registration is a retry, not a dead
-// end.
+// one press away, riding the flow's own /continue — the pattern the
+// entry step's refusal set (#51): the step runs again wherever the
+// flow continues.
 func setupKeyFailedPage(notice string) string {
 	body := setupHeading +
 		"<p>" + notice + "</p>\n" +
-		"<form method=\"post\" action=\"/prepare-key\">\n" +
+		"<form method=\"post\" action=\"/continue\">\n" +
+		"<button type=\"submit\">Try again</button>\n" +
+		"</form>\n"
+	return setupPage(body)
+}
+
+// setupEntryNotWrittenPage words the entry step's broken outcome: the
+// fact plainly, the terminal Entry as the way in that still works, and
+// the retry — the step runs again wherever the flow continues.
+func setupEntryNotWrittenPage() string {
+	body := setupHeading +
+		"<p>" + setupEntryFact + "</p>\n" +
+		"<p>" + setupEntryWay + "</p>\n" +
+		"<form method=\"post\" action=\"/continue\">\n" +
 		"<button type=\"submit\">Try again</button>\n" +
 		"</form>\n"
 	return setupPage(body)
@@ -185,5 +207,51 @@ func setupUnprovisionedPage() string {
 	body := setupHeading +
 		"<p>" + setupUnprovisionedFact + "</p>\n" +
 		"<p>" + setupUnprovisionedWay + "</p>\n"
+	return setupPage(body)
+}
+
+// The Desktop-install step's sentences (#53): the agent Desktop in the
+// Customer's words — the agent's app, never the implementation's own
+// name (the glossary's Agent law).
+const (
+	setupDesktopAsk = "Now zert installs the agent's app on this computer — this can take a few minutes."
+
+	setupDesktopFailed = "The download didn't work — check this computer's internet connection, then try again."
+
+	setupDesktopDone = "The agent's app is on this computer."
+)
+
+// setupDesktopPage is the Desktop-install step's offer: one button
+// does the download. notice, when set, is the sentence a failed
+// attempt earned — and the button becomes the retry, so a download
+// that fails is never a dead end. keyNotes are the key step's
+// sentences (#50), riding the first page a fresh sign-in lands on —
+// what the key step did, or displaced, is said here too.
+func setupDesktopPage(notice string, keyNotes ...string) string {
+	button := "Install the app"
+	if notice != "" {
+		button = "Try again"
+	}
+	body := setupHeading +
+		"<p>" + setupDesktopAsk + "</p>\n"
+	for _, note := range keyNotes {
+		body += "<p>" + note + "</p>\n"
+	}
+	if notice != "" {
+		body += "<p>" + notice + "</p>\n"
+	}
+	body += "<form method=\"post\" action=\"/desktop\">\n" +
+		"<button type=\"submit\">" + button + "</button>\n" +
+		"</form>\n"
+	return setupPage(body)
+}
+
+// setupDesktopDonePage is where a finished install lands today: the
+// app is on the computer, and the flow's current end says so in the
+// words it already had — the handover step (#54) replaces the tail.
+func setupDesktopDonePage() string {
+	body := setupHeading +
+		"<p>" + setupDesktopDone + "</p>\n" +
+		"<p>" + setupContinueIntro + "</p>\n"
 	return setupPage(body)
 }

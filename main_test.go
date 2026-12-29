@@ -131,6 +131,7 @@ func TestBareNonInteractiveKeepsTheUsageBytes(t *testing.T) {
 func TestBareInteractiveStartsSetup(t *testing.T) {
 	fakeTTY(t)
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	errCh := make(chan error, 1)
 	go func() { errCh <- bareZert() }()
 	pageURL := openerArg(t, openerLog, 1)

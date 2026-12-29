@@ -5,12 +5,14 @@ package main
 // it. The door is the shared in-process fakeServer — the step calls
 // the key-register engine in-process, and the engine speaks to
 // /v1/me/key while the step itself reads the account at /v1/me — and
-// the laptop is temp HOME/XDG. What a test may observe: the words the
-// page renders, the files under the CLI's own roof, the key lines the
-// door's key endpoint heard, and whether the flow finished. The
-// key-register engine's own suite (key_test.go) is not duplicated
-// here: its stdin-trimming and never-argv laws stay pinned at its
-// seam.
+// the laptop is temp HOME/XDG with the Desktop's build pre-installed
+// (#53's preInstallThePinnedBuild), so a finished key step carries
+// through the steps that follow to the flow's end. What a test may
+// observe: the words the page renders, the files under the CLI's own
+// roof, the key lines the door's key endpoint heard, and whether the
+// flow finished. The key-register engine's own suite (key_test.go) is
+// not duplicated here: its stdin-trimming and never-argv laws stay
+// pinned at its seam.
 
 import (
 	"io"
@@ -58,11 +60,12 @@ func theStoredPubKeyLine(t *testing.T) string {
 // promise (#50/#47): the flow makes a dedicated keypair under the
 // CLI's own configuration directory — the public line the account
 // expects, the private half in OpenSSH's own format, tightened to
-// 0600 — and the Customer's ~/.ssh is never the source: the decoy
-// personal key planted there is still the only thing in it, byte for
-// byte.
+// 0600 — and the Customer's ~/.ssh is never the source or the store:
+// the decoy personal key planted there is still byte for byte what
+// it was, and no key of Setup's ever lands beside it.
 func TestTheStepMakesThisComputersKeyUnderZertsOwnRoof(t *testing.T) {
 	openerLog, _, _ := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t)
 	sshDir := plantPersonalKey(t)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -90,13 +93,20 @@ func TestTheStepMakesThisComputersKeyUnderZertsOwnRoof(t *testing.T) {
 	if line := theStoredPubKeyLine(t); !strings.HasPrefix(line, "ssh-ed25519 ") {
 		t.Fatalf("the public line must be an ed25519 key line, got %q", line)
 	}
-	// the personal key stays the Customer's: ~/.ssh untouched
-	entries, err := os.ReadDir(sshDir)
-	if err != nil || len(entries) != 1 || entries[0].Name() != "id_ed25519.pub" {
-		t.Fatalf("the flow must leave ~/.ssh exactly as it was, got %v (%v)", entries, err)
-	}
+	// the personal key stays the Customer's: untouched, and no key of
+	// Setup's ever lands in ~/.ssh (the entry step's config is the
+	// only thing the flow puts there)
 	if got, err := os.ReadFile(filepath.Join(sshDir, "id_ed25519.pub")); err != nil || strings.TrimSpace(string(got)) != thePersonalKey {
 		t.Fatalf("the personal key must be untouched, got %q (%v)", string(got), err)
+	}
+	entries, err := os.ReadDir(sshDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() == setupKeyFile || e.Name() == setupKeyPub {
+			t.Fatalf("the dedicated key lives under the CLI's own roof, never in ~/.ssh: found %s", e.Name())
+		}
 	}
 }
 
@@ -109,6 +119,7 @@ func TestTheStepMakesThisComputersKeyUnderZertsOwnRoof(t *testing.T) {
 // never-argv law pinned at its seam (key_test.go).
 func TestRegistrationCarriesThisComputersKeyNotThePersonalOne(t *testing.T) {
 	openerLog, _, fs := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t)
 	plantPersonalKey(t)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -137,6 +148,7 @@ func TestRegistrationCarriesThisComputersKeyNotThePersonalOne(t *testing.T) {
 // signed out, never a silent surprise.
 func TestADifferentRegisteredKeySaysTheOldLaptopWasSignedOut(t *testing.T) {
 	openerLog, _, fs := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t)
 	// the account already holds the old laptop's key (the fake's default)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -164,6 +176,7 @@ func TestADifferentRegisteredKeySaysTheOldLaptopWasSignedOut(t *testing.T) {
 // sentence is earned by displacement alone.
 func TestAFreshAccountRegistersWithoutSigningAnyoneOut(t *testing.T) {
 	openerLog, _, fs := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t)
 	fs.pubkey = nil
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -190,6 +203,7 @@ func TestAFreshAccountRegistersWithoutSigningAnyoneOut(t *testing.T) {
 // endpoint hears no second line.
 func TestResumingSkipsRegistrationWhenTheAccountAlreadyHoldsThisKey(t *testing.T) {
 	openerLog, _, fs := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t)
 	// act one: this laptop's key is made and registered
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -226,6 +240,7 @@ func TestResumingSkipsRegistrationWhenTheAccountAlreadyHoldsThisKey(t *testing.T
 // the retry is safe and lands on the made-key page.
 func TestTheKeySteppersRefusalIsPlainWordsAndARetry(t *testing.T) {
 	openerLog, _, fs := fakeSetupEnvWithDoor(t)
+	preInstallThePinnedBuild(t)
 	fs.keyPostFail = 400
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
@@ -244,9 +259,10 @@ func TestTheKeySteppersRefusalIsPlainWordsAndARetry(t *testing.T) {
 		t.Fatalf("a refused registration must not end the flow, got %v", err)
 	case <-time.After(300 * time.Millisecond):
 	}
-	// the retry: the same step again, and this time the server takes the key
+	// the retry: the step again wherever the flow continues, and this
+	// time the server takes the key
 	fs.keyPostFail = 0
-	body = submitForm(t, pageURL, "/prepare-key", nil)
+	body = submitForm(t, pageURL, "/continue", nil)
 	if !strings.Contains(body, "zert made a key for this computer and added it to your account.") {
 		t.Fatalf("the retry must land on the made-key page, got:\n%s", body)
 	}

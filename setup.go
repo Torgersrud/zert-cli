@@ -80,7 +80,7 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 	mux.HandleFunc("GET /signin", w.signIn)
 	mux.HandleFunc("POST /authenticate", w.authenticate)
 	mux.HandleFunc("POST /continue", w.continueAs)
-	mux.HandleFunc("POST /prepare-key", w.retryKey)
+	mux.HandleFunc("POST /desktop", w.installDesktop)
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -105,18 +105,19 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 
 // wizard is the Setup flow's own state. It holds nothing the next run
 // needs: every step's result persists where its engine persists it
-// (login stores credentials, the key step stores its keypair under
-// the CLI's own roof), so the flow resumes from what is stored,
-// never from memory.
+// (login stores credentials; the key step stores its keypair under
+// the CLI's own roof; the entry step stores the managed block in the
+// ssh configuration; the Desktop step's persistence is the installed
+// build), so the flow resumes from what is stored, never from memory.
 type wizard struct {
 	flowDone chan struct{}
 	doneOnce sync.Once
 }
 
-// stepComplete ends the flow: the key step (#50) is the last step
-// this build has. The steps that follow (#51–#53) slot in ahead of
-// this call — each completing into the next instead of into the
-// flow's end.
+// stepComplete ends the flow. The steps that follow a finished
+// sign-in (#50–#53 — the key step, then the steps afterSignIn runs)
+// each complete into the next, and the last of them — the
+// Desktop-install step (#53) — ends the flow here.
 func (w *wizard) stepComplete() {
 	w.doneOnce.Do(func() { close(w.flowDone) })
 }
@@ -168,7 +169,8 @@ func (w *wizard) authenticate(rw http.ResponseWriter, r *http.Request) {
 	switch word {
 	case stdinOK:
 		// the sign-in's ok hands the flow to the key step (#50),
-		// which renders its own landing and completes the flow
+		// which completes into the steps after it and renders the
+		// page this act lands on
 		w.prepareKey(rw, email)
 	case stdinBadCredentials:
 		renderPage(rw, setupFormPage(setupBadCredentials))

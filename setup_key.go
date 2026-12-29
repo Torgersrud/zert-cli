@@ -59,7 +59,11 @@ func zertConfigDir() (string, error) {
 // dedicated key if it has none, then see what the account already
 // holds. This very key means a resumed act registers nothing again; a
 // different key means registering signs the old laptop out, and the
-// page says so; no key at all means a plain first registration.
+// page this act lands on says so; no key at all means a plain first
+// registration. A successful step hands the flow to afterSignIn with
+// its sentences, so the steps that follow run in the same act and the
+// landing carries what the key step did; a refused registration keeps
+// the flow open with the retry riding the flow's own /continue.
 func (w *wizard) prepareKey(rw http.ResponseWriter, email string) {
 	pub, err := ensureSetupKey()
 	if err != nil {
@@ -73,8 +77,7 @@ func (w *wizard) prepareKey(rw http.ResponseWriter, email string) {
 		return
 	}
 	if me.SSHPubkey != nil && sameRegisteredKey(*me.SSHPubkey, pub) {
-		renderPage(rw, setupKeyReadyPage(email, setupKeyAlready, false))
-		w.stepComplete()
+		w.afterSignIn(rw, email, setupKeyAlready)
 		return
 	}
 	displaced := me.SSHPubkey != nil && strings.TrimSpace(*me.SSHPubkey) != ""
@@ -82,20 +85,11 @@ func (w *wizard) prepareKey(rw http.ResponseWriter, email string) {
 		renderPage(rw, setupKeyFailedPage(setupKeyWentWrong(err.Error())))
 		return
 	}
-	renderPage(rw, setupKeyReadyPage(email, setupKeyMade, displaced))
-	w.stepComplete()
-}
-
-// retryKey is the refusal page's way forward: the step again, as the
-// account already stored on this computer — the keypair is reused,
-// not remade, so trying again is safe.
-func (w *wizard) retryKey(rw http.ResponseWriter, r *http.Request) {
-	c, err := loadCredentials()
-	if err != nil || c.Email == "" {
-		renderPage(rw, setupFormPage(""))
+	if displaced {
+		w.afterSignIn(rw, email, setupKeyMade, setupKeyDisplaced)
 		return
 	}
-	w.prepareKey(rw, c.Email)
+	w.afterSignIn(rw, email, setupKeyMade)
 }
 
 // ensureSetupKey returns this laptop's dedicated public key line,

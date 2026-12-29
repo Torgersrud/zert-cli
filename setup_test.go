@@ -275,6 +275,7 @@ func TestTheAskSitsInTheBrowserNotTheTerminal(t *testing.T) {
 // nothing credential-shaped rides argv or any URL.
 func TestTheCredentialsReachTheEngineByStdinNeverArgv(t *testing.T) {
 	openerLog, loginLog := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 
@@ -320,6 +321,7 @@ func TestTheFourOutcomeWordsRenderAsPlainSentences(t *testing.T) {
 	} {
 		t.Run(tc.word, func(t *testing.T) {
 			openerLog, _ := fakeSetupEnv(t)
+			preInstallThePinnedBuild(t) // the ok outcome carries past the install step (#53)
 			t.Setenv("FAKE_LOGIN_WORD", tc.word)
 			t.Setenv("FAKE_LOGIN_EXIT", strconv.Itoa(tc.exit))
 			done := runWizard(t, io.Discard)
@@ -397,6 +399,7 @@ func TestSwitchingAccountReachesTheAsk(t *testing.T) {
 // password — the flow picks up the stored account and finishes.
 func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 	openerLog, loginLog := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	if err := saveCredentials(&Credentials{Host: "https://zert.example.com", Email: "bob@example.com", Token: testToken}); err != nil {
 		t.Fatal(err)
 	}
@@ -421,6 +424,7 @@ func TestContinuingAsTheStoredAccountContinuesTheFlow(t *testing.T) {
 // account's continue-as offer, never at the password form.
 func TestAnAbandonedWizardResumesPastAuthentication(t *testing.T) {
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t)
 	// act one: the sign-in finishes, the flow ends there — the
 	// Customer closed the page and abandoned the rest
 	done := runWizard(t, io.Discard)
@@ -494,6 +498,7 @@ func setupFlowPages(t *testing.T) map[string]string {
 	t.Helper()
 	pages := map[string]string{}
 	openerLog, _ := fakeSetupEnv(t)
+	preInstallThePinnedBuild(t) // the ok and continue-as drives carry past the install step (#53)
 	done := runWizard(t, io.Discard)
 	pageURL := openerArg(t, openerLog, 1)
 	pages["ask"] = fetchPage(t, pageURL)

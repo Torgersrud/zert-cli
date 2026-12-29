@@ -104,17 +104,17 @@ func setupRun(ctx context.Context, args []string, stderr io.Writer) error {
 
 // wizard is the Setup flow's own state. It holds nothing the next run
 // needs: every step's result persists where its engine persists it
-// (login stores credentials), so the flow resumes from what is
+// (login stores credentials; the entry step stores the managed block
+// in the ssh configuration), so the flow resumes from what is
 // stored, never from memory.
 type wizard struct {
 	flowDone chan struct{}
 	doneOnce sync.Once
 }
 
-// stepComplete ends the flow: authentication is the last step this
-// build has (#49's tracer bullet). The steps that follow (#50–#53)
-// slot in ahead of this call — each completing into the next instead
-// of into the flow's end.
+// stepComplete ends the flow. The steps that follow a finished
+// sign-in (#50–#53, run by afterSignIn) each complete into the next,
+// and the last of them ends the flow here.
 func (w *wizard) stepComplete() {
 	w.doneOnce.Do(func() { close(w.flowDone) })
 }
@@ -165,8 +165,7 @@ func (w *wizard) authenticate(rw http.ResponseWriter, r *http.Request) {
 	}
 	switch word {
 	case stdinOK:
-		renderPage(rw, setupContinuePage(email))
-		w.stepComplete()
+		w.afterSignIn(rw, email)
 	case stdinBadCredentials:
 		renderPage(rw, setupFormPage(setupBadCredentials))
 	case stdinUnprovisioned:
@@ -187,8 +186,7 @@ func (w *wizard) continueAs(rw http.ResponseWriter, r *http.Request) {
 		renderPage(rw, setupFormPage(""))
 		return
 	}
-	renderPage(rw, setupContinuePage(c.Email))
-	w.stepComplete()
+	w.afterSignIn(rw, c.Email)
 }
 
 // loginViaEngine is the one seam behind "produce credentials for this

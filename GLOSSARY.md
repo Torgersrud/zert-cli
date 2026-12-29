@@ -93,5 +93,22 @@ the hidden command's sentinel. Every connection through it resolves,
 from the caller's credentials, to that customer's one machine — one
 ensure ask, then the relay dials the concrete id that ask answered, so
 the id exists only inside that ask and the tunnel URL and nothing the
-Customer types, sees or configures ever carries one.
+Customer types, sees or configures ever carries one. The CLI's own
+fact: Setup writes it for you — the hand-made entry is the fallback,
+not the way.
 _Avoid_: hostname router, alias
+
+**Setup**:
+The Customer's one act on a new laptop: from nothing installed or
+configured to the agent window open — authenticate, prepare this
+laptop's key, prepare its ssh configuration, ensure the machine, and
+hand over to the Desktop. One act, not six: `zert setup` and bare
+interactive `zert` are it, and a laptop already set up skips straight
+to the handover.
+_Avoid_: onboarding, wizard, installer
+
+**Agent**:
+The Customer's word for the helper that lives in their VM — what Setup
+ends at and running `zert` returns to. The thing's implementation
+name never reaches the Customer.
+_Avoid_: hermes (customer-facing), assistant, bot
